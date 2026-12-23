@@ -102,16 +102,16 @@
       <span class="subtitle">Zero-backend provenance &amp; anti-hallucination workbench</span>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" id="tab-report" onclick="switchView('sample_report.html', 'tab-report')">
+      <button class="tab-btn active" id="tab-report" onclick="switchView('./sample_report.html', 'tab-report')">
         1. Provenance Report (Click Any Number)
       </button>
-      <button class="tab-btn" id="tab-audit" onclick="switchView('sample_audit.html', 'tab-audit')">
+      <button class="tab-btn" id="tab-audit" onclick="switchView('./sample_audit.html', 'tab-audit')">
         2. Manuscript Audit Diff (Catch Hallucinations)
       </button>
-      <a class="ext-link" id="open-direct" href="sample_report.html" target="_blank" rel="noopener">Open in New Tab &nearr;</a>
+      <a class="ext-link" id="open-direct" href="./sample_report.html" target="_blank" rel="noopener">Open in New Tab &nearr;</a>
     </div>
   </nav>
-  <iframe id="demo-frame" src="sample_report.html" title="expcite interactive demo"></iframe>
+  <iframe id="demo-frame" src="./sample_report.html" allow="clipboard-write" title="expcite interactive demo"></iframe>
   <script>
     function switchView(src, activeId) {
       document.getElementById("demo-frame").src = src;
