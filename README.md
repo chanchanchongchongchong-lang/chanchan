@@ -68,10 +68,13 @@ expcite run --alpha 10.0 --nodes 8,12,16,20 --out-dir runs
 expcite diff runs/<run_alpha25>/provenance.json runs/latest/provenance.json
 ```
 
-### Interactive Demo Previews (Pre-Generated)
-- [`examples/sample_report.html`](examples/sample_report.html) — Open locally in any browser (or via GitHub Pages) to click dashed numbers in the error table and analysis paragraph.
+### Interactive Demo Previews (Pre-Generated & GitHub Pages Ready)
+- [`examples/index.html`](examples/index.html) — Dual-tab entry page switching seamlessly between the provenance workbench and audit diff view (auto-published to GitHub Pages via [`.github/workflows/pages.yml`](.github/workflows/pages.yml); enable under **Settings → Pages → Source: GitHub Actions**).
+- [`examples/sample_report.html`](examples/sample_report.html) — Open locally in any browser to click dashed numbers in the error table and analysis paragraph.
 - [`examples/sample_audit.html`](examples/sample_audit.html) — Visual red/amber/green audit diff on `examples/tampered_draft.md`.
 - [`examples/broken_id_draft.md`](examples/broken_id_draft.md) — Demonstrates the safety boundary where `--sync` refuses to guess nonexistent metric IDs.
+
+> **Reproducibility & CI Verification**: With cached wheels, building `expcite` and running end-to-end `run` + `verify` in an isolated environment completes in ~36 seconds; full cold installation on a clean machine takes ~1–2 minutes depending on PyPI network speed. Cross-platform cold-install verification (`ubuntu-latest`, Python 3.10 & 3.12) is automated in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ---
 
