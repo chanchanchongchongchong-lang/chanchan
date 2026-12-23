@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "expcite"
+version = "0.1.0"
+description = "Citation-grade numerical provenance, LaTeX/HTML generation, and deterministic anti-hallucination verification for scientific experiments."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26,<3.0",
+    "scipy>=1.12,<2.0",
+    "pydantic>=2.7,<3.0",
+    "typer>=0.12,<1.0",
+    "matplotlib>=3.8,<4.0",
+    "SciencePlots>=2.1,<3.0",
+    "Jinja2>=3.1,<4.0",
+]
+
+[project.optional-dependencies]
+mcp = ["fastmcp>=2.0"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+expcite = "expcite.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+expcite = ["templates/*.j2"]

@@ -1,0 +1,17 @@
+# Example DeepSeek Harness (dsh) Cordis overlay patch for mounting expcite via MCP.
+# Prerequisite: install optional MCP extra (`pip install -e ".[mcp]"`).
+# Replace `command` with the Python executable inside your expcite virtual environment.
+# Launch with: dsh web --patch adapters/dsh/cordis.patch.example.yml
+
+- insert:
+    id: expcite-mcp
+    name: '@deepseek-ai/dsh-mcp-client'
+    config:
+      serverName: expcite
+      transport: stdio
+      command: python
+      args:
+        - '-m'
+        - expcite.mcp_server
+      env:
+        PYTHONUTF8: '1'

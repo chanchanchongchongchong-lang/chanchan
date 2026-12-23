@@ -1,0 +1,347 @@
+"""Typer CLI for expcite (human-friendly summaries + strict --json agent contract)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+from expcite.core.provenance import (
+    build_provenance_record,
+    load_provenance,
+    register_artifact,
+    write_latest_pointer,
+    write_provenance,
+)
+from expcite.core.runge import evaluate_run
+from expcite.render.artifacts import render_audit_html, render_run_artifacts
+from expcite.render.plots import render_runge_figures
+from expcite.schemas import DEFAULT_METHODS, ExperimentConfig, MethodName
+from expcite.verify.auditor import audit_document, sync_document
+
+app = typer.Typer(
+    name="expcite",
+    help="Citation-grade numerical provenance, LaTeX/HTML generation, and deterministic verification.",
+    no_args_is_help=True,
+)
+
+
+def _emit_json(payload: dict) -> None:
+    """Write strict, unformatted UTF-8 JSON directly to stdout (bypassing Rich wrapping/ANSI)."""
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def _parse_nodes(nodes_str: str) -> list[int]:
+    try:
+        vals = [int(x.strip()) for x in nodes_str.split(",") if x.strip()]
+    except ValueError as exc:
+        raise typer.BadParameter(f"Invalid --nodes list: {nodes_str}") from exc
+    if not vals:
+        raise typer.BadParameter("--nodes must contain at least one integer >= 2")
+    return vals
+
+
+def _parse_domain(domain_str: str) -> tuple[float, float]:
+    parts = [x.strip() for x in domain_str.split(",") if x.strip()]
+    if len(parts) != 2:
+        raise typer.BadParameter(f"Invalid --domain '{domain_str}'; expected 'a,b' e.g. '-1,1'")
+    try:
+        return (float(parts[0]), float(parts[1]))
+    except ValueError as exc:
+        raise typer.BadParameter(f"Invalid --domain '{domain_str}'") from exc
+
+
+def _parse_methods(methods_str: Optional[str]) -> list[MethodName]:
+    if not methods_str:
+        return list(DEFAULT_METHODS)
+    valid = set(DEFAULT_METHODS)
+    out: list[MethodName] = []
+    for item in [x.strip() for x in methods_str.split(",") if x.strip()]:
+        if item not in valid:
+            raise typer.BadParameter(f"Unsupported method '{item}'. Choose from: {', '.join(DEFAULT_METHODS)}")
+        out.append(item)  # type: ignore[arg-type]
+    return out
+
+
+@app.command("run")
+def cmd_run(
+    alpha: float = typer.Option(25.0, "--alpha", help="Generalized Runge steepness parameter alpha > 0."),
+    nodes: str = typer.Option("8,12,16,20", "--nodes", help="Comma-separated polynomial orders n."),
+    domain: str = typer.Option("-1,1", "--domain", help="Interpolation interval 'a,b'."),
+    eval_points: int = typer.Option(2001, "--eval-points", help="Dense evaluation grid point count."),
+    methods: Optional[str] = typer.Option(None, "--methods", help="Comma-separated interpolation methods."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Parent directory for experiment run folders."),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only to stdout."),
+) -> None:
+    """Run the generalized Runge benchmark and emit provenance, figures, LaTeX, and report.html."""
+    try:
+        config = ExperimentConfig(
+            alpha=alpha,
+            domain=_parse_domain(domain),
+            eval_points=eval_points,
+            methods=_parse_methods(methods),
+            n_list=_parse_nodes(nodes),
+        )
+    except Exception as exc:
+        if json_out:
+            _emit_json({"ok": False, "error": str(exc)})
+        else:
+            typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    metrics, curves = evaluate_run(config)
+    solver_path = Path(__file__).resolve().parent / "core" / "runge.py"
+    record = build_provenance_record(config=config, metrics=metrics, solver_path=solver_path)
+
+    run_dir = out_dir / record.run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    fig_paths = render_runge_figures(config=config, curves=curves, run_dir=run_dir)
+    for key, path in fig_paths.items():
+        register_artifact(record, key, path, run_dir)
+
+    artifact_paths = render_run_artifacts(
+        record=record,
+        run_dir=run_dir,
+        figure_png_path=fig_paths["figure_convergence_png"],
+    )
+    for key, path in artifact_paths.items():
+        register_artifact(record, key, path, run_dir)
+
+    prov_path = run_dir / "provenance.json"
+    write_provenance(record, prov_path)
+    write_latest_pointer(out_dir, record.run_id)
+
+    run_dir_posix = run_dir.as_posix()
+    summary_payload = {
+        "ok": True,
+        "run_id": record.run_id,
+        "params_hash": record.params_hash,
+        "run_dir": run_dir_posix,
+        "provenance_path": prov_path.as_posix(),
+        "report_html": artifact_paths["html_report"].as_posix(),
+        "metric_count": len(record.metrics),
+        "reproduce_cmd": record.reproduce_cmd,
+    }
+
+    if json_out:
+        _emit_json(summary_payload)
+    else:
+        typer.echo(f"[expcite] Run complete: {record.run_id} (params_hash={record.params_hash})")
+        typer.echo(f"  Metrics recorded : {len(record.metrics)}")
+        typer.echo(f"  Provenance JSON  : {prov_path.as_posix()}")
+        typer.echo(f"  Interactive HTML : {artifact_paths['html_report'].as_posix()}")
+        typer.echo(f"  LaTeX Table      : {artifact_paths['latex_table'].as_posix()}")
+
+
+@app.command("inspect")
+def cmd_inspect(
+    metric_query: str = typer.Argument(..., help="Exact metric_id or prefix/substring query."),
+    run: str = typer.Option("latest", "--run", help="Run directory, provenance.json path, or 'latest'."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Default runs root for 'latest'."),
+    json_out: bool = typer.Option(False, "--json", help="Emit strict JSON only to stdout."),
+) -> None:
+    """Inspect full provenance for one or more metrics by exact ID or prefix."""
+    try:
+        record, _ = load_provenance(run, default_out_dir=out_dir)
+    except Exception as exc:
+        if json_out:
+            _emit_json({"ok": False, "error": str(exc)})
+        else:
+            typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    if metric_query in record.metrics:
+        matches = [record.metrics[metric_query]]
+    else:
+        matches = [m for k, m in record.metrics.items() if metric_query in k]
+
+    if not matches:
+        if json_out:
+            _emit_json({"ok": False, "error": f"No metric matching '{metric_query}'", "run_id": record.run_id})
+        else:
+            typer.echo(f"No metric matching '{metric_query}' in run {record.run_id}.", err=True)
+        raise typer.Exit(code=1)
+
+    if json_out:
+        _emit_json(
+            {
+                "ok": True,
+                "run_id": record.run_id,
+                "params_hash": record.params_hash,
+                "reproduce_cmd": record.reproduce_cmd,
+                "matches": [m.model_dump(mode="json") for m in matches],
+            }
+        )
+    else:
+        for m in matches:
+            typer.echo(f"metric_id   : {m.metric_id}")
+            typer.echo(f"  display   : {m.display_value}  (raw={m.raw_value!r})")
+            typer.echo(f"  latex     : {m.latex_value}")
+            typer.echo(f"  formula   : {m.formula_desc}")
+            typer.echo(f"  source    : {m.source_ref}")
+            typer.echo(f"  run/hash  : {record.run_id} / {record.params_hash}")
+
+
+@app.command("verify")
+def cmd_verify(
+    document: Path = typer.Argument(..., help="Path to Markdown (.md) or LaTeX (.tex) manuscript."),
+    against: str = typer.Option("latest", "--against", help="Run dir, provenance.json path, or 'latest'."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Default runs root for 'latest'."),
+    strict: bool = typer.Option(False, "--strict", help="Treat UNANCHORED_NUMBER warnings as exit code 1."),
+    html_out: Optional[Path] = typer.Option(None, "--html-out", help="Optional path to render static HTML audit diff."),
+    sync: bool = typer.Option(False, "--sync", help="Refresh mismatched anchored values & header hash."),
+    output: Optional[Path] = typer.Option(None, "--output", help="Destination file for --sync (protects original)."),
+    json_out: bool = typer.Option(False, "--json", help="Emit strict JSON only to stdout."),
+) -> None:
+    """Verify numerical claims in a manuscript against provenance.json (with optional --sync)."""
+    if not document.exists():
+        if json_out:
+            _emit_json({"ok": False, "error": f"Document not found: {document.as_posix()}"})
+        else:
+            typer.echo(f"Error: Document not found: {document.as_posix()}", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        record, _ = load_provenance(against, default_out_dir=out_dir)
+    except Exception as exc:
+        if json_out:
+            _emit_json({"ok": False, "error": str(exc)})
+        else:
+            typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    if sync:
+        if output is None:
+            if json_out:
+                _emit_json({"ok": False, "error": "--sync requires --output <dest_path> to protect the original file."})
+            else:
+                typer.echo("Error: --sync requires --output <dest_path> to protect the original file.", err=True)
+            raise typer.Exit(code=2)
+
+        synced_text, updated_count, skipped_unknown = sync_document(document, record)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(synced_text.replace("\r\n", "\n"))
+
+        # Re-audit the synced output immediately to report truthful post-sync status
+        report, source_text = audit_document(output, record, strict=strict)
+        if html_out is not None:
+            render_audit_html(report, source_text, html_out)
+
+        payload = {
+            "ok": report.passed,
+            "synced_output": output.as_posix(),
+            "updated_anchors": updated_count,
+            "skipped_unknown_ids": skipped_unknown,
+            "audit": report.model_dump(mode="json"),
+        }
+        if html_out is not None:
+            payload["html_report"] = html_out.as_posix()
+
+        if json_out:
+            _emit_json(payload)
+        else:
+            typer.echo(f"[expcite] Synced -> {output.as_posix()} (updated {updated_count} mismatched anchor(s))")
+            if skipped_unknown:
+                typer.echo(
+                    f"  SAFETY NOTICE: Refused to guess {len(skipped_unknown)} unknown metric_id(s): "
+                    + ", ".join(skipped_unknown),
+                    err=True,
+                )
+            typer.echo(
+                f"  Post-sync audit: {'PASS' if report.passed else 'FAIL'} "
+                f"(errors={report.error_count}, warnings={report.warning_count})"
+            )
+        raise typer.Exit(code=report.exit_code)
+
+    report, source_text = audit_document(document, record, strict=strict)
+    if html_out is not None:
+        render_audit_html(report, source_text, html_out)
+
+    if json_out:
+        payload = report.model_dump(mode="json")
+        if html_out is not None:
+            payload["html_report"] = html_out.as_posix()
+        _emit_json(payload)
+    else:
+        status = "PASS" if report.passed else "FAIL"
+        typer.echo(
+            f"[expcite] Audit {status}: {report.document_path} "
+            f"(anchors={report.checked_anchors}, errors={report.error_count}, warnings={report.warning_count})"
+        )
+        for f in report.findings:
+            if f.severity != "PASS":
+                typer.echo(f"  L{f.line} [{f.severity}:{f.code}] {f.message}")
+        if html_out is not None:
+            typer.echo(f"  Audit HTML: {html_out.as_posix()}")
+
+    raise typer.Exit(code=report.exit_code)
+
+
+@app.command("diff")
+def cmd_diff(
+    run_a: str = typer.Argument(..., help="Baseline run dir or provenance.json path."),
+    run_b: str = typer.Argument(..., help="Target run dir or provenance.json path."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Default runs root for 'latest'."),
+    json_out: bool = typer.Option(False, "--json", help="Emit strict JSON only to stdout."),
+) -> None:
+    """Compare parameter and metric drift between two experiment runs."""
+    try:
+        rec_a, _ = load_provenance(run_a, default_out_dir=out_dir)
+        rec_b, _ = load_provenance(run_b, default_out_dir=out_dir)
+    except Exception as exc:
+        if json_out:
+            _emit_json({"ok": False, "error": str(exc)})
+        else:
+            typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    common_ids = sorted(set(rec_a.metrics) & set(rec_b.metrics))
+    diffs: list[dict] = []
+    for mid in common_ids:
+        va = rec_a.metrics[mid].raw_value
+        vb = rec_b.metrics[mid].raw_value
+        delta = vb - va
+        ratio = (vb / va) if va != 0.0 else None
+        diffs.append(
+            {
+                "metric_id": mid,
+                "value_a": va,
+                "display_a": rec_a.metrics[mid].display_value,
+                "value_b": vb,
+                "display_b": rec_b.metrics[mid].display_value,
+                "delta": delta,
+                "ratio_b_over_a": ratio,
+            }
+        )
+
+    payload = {
+        "ok": True,
+        "run_a": {"run_id": rec_a.run_id, "params_hash": rec_a.params_hash, "alpha": rec_a.params.alpha},
+        "run_b": {"run_id": rec_b.run_id, "params_hash": rec_b.params_hash, "alpha": rec_b.params.alpha},
+        "common_metrics": len(diffs),
+        "diffs": diffs,
+    }
+
+    if json_out:
+        _emit_json(payload)
+    else:
+        typer.echo(
+            f"[expcite] Diff: {rec_a.run_id} (alpha={rec_a.params.alpha:g}, hash={rec_a.params_hash}) "
+            f"-> {rec_b.run_id} (alpha={rec_b.params.alpha:g}, hash={rec_b.params_hash})"
+        )
+        for item in diffs:
+            if item["metric_id"].endswith(".linf"):
+                r_str = f"{item['ratio_b_over_a']:.3f}x" if item["ratio_b_over_a"] is not None else "n/a"
+                typer.echo(
+                    f"  {item['metric_id']:<38} {item['display_a']} -> {item['display_b']} ({r_str})"
+                )
+
+
+if __name__ == "__main__":
+    app()

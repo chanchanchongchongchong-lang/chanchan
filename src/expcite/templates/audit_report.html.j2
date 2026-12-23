@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>expcite Audit Report — {{ report.document_path }}</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #5a6577;
+      --border: #e2e8f0;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-banner {
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .status-banner.pass { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    .status-banner.fail { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .container {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi-val.err { color: var(--err); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.ok { color: var(--ok); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15.5px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: #f8fafc; font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .badge-ERROR { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .badge-WARNING { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+    .badge-PASS { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .source-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      background: #fcfcfd;
+    }
+    .src-line {
+      display: flex;
+      padding: 2px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .src-line.hl-ERROR { background: var(--err-bg); }
+    .src-line.hl-WARNING { background: var(--warn-bg); }
+    .src-line.hl-PASS { background: #f0fdf4; }
+    .ln {
+      width: 42px;
+      flex-shrink: 0;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-size: 16px;">expcite Manuscript Audit Report</strong>
+      <div style="font-size: 12.5px; color: var(--muted); margin-top: 2px;">
+        Document: <code>{{ report.document_path }}</code> &middot;
+        Provenance Run: <code>{{ report.provenance_run_id }}</code> &middot;
+        Provenance Hash: <code>{{ report.provenance_params_hash }}</code>
+        {% if report.document_params_hash %}
+        &middot; Document Hash: <code>{{ report.document_params_hash }}</code>
+        {% endif %}
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button type="button" onclick="copyAuditSummary()" style="cursor:pointer; border:1px solid var(--border); background:#fff; padding:5px 10px; border-radius:6px; font-size:12px;">Copy Audit JSON</button>
+      <span class="status-banner {% if report.passed %}pass{% else %}fail{% endif %}">
+        {% if report.passed %}AUDIT PASSED (EXIT 0){% else %}AUDIT FAILED (EXIT {{ report.exit_code }}){% endif %}
+      </span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="summary-grid">
+      <div class="kpi">
+        <div class="kpi-label">Checked Anchors</div>
+        <div class="kpi-val">{{ report.checked_anchors }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Errors</div>
+        <div class="kpi-val {% if report.error_count > 0 %}err{% else %}ok{% endif %}">{{ report.error_count }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Warnings (Unanchored)</div>
+        <div class="kpi-val {% if report.warning_count > 0 %}warn{% else %}ok{% endif %}">{{ report.warning_count }}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Strict Mode</div>
+        <div class="kpi-val">{{ "ON" if report.strict else "OFF" }}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Findings Breakdown</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Line</th>
+            <th>Severity / Code</th>
+            <th>Metric ID</th>
+            <th>Reported vs Expected</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in report.findings %}
+          <tr>
+            <td><code>L{{ f.line }}</code></td>
+            <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}: {{ f.code }}</span></td>
+            <td>{% if f.metric_id %}<code>{{ f.metric_id }}</code>{% else %}—{% endif %}</td>
+            <td>
+              {% if f.reported_text %}<code>{{ f.reported_text }}</code>{% endif %}
+              {% if f.expected_display %} &rarr; <code>{{ f.expected_display }}</code>{% endif %}
+            </td>
+            <td>{{ f.message }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Annotated Source Preview</h2>
+      <div class="source-box">
+        {% for item in annotated_lines %}
+        <div class="src-line {% if item.severity %}hl-{{ item.severity }}{% endif %}">
+          <span class="ln">{{ item.line_no }}</span>
+          <span>{{ item.text }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </main>
+  <script id="audit-json-data" type="application/json">{{ report.model_dump_json() | safe }}</script>
+  <script>
+    function copyAuditSummary() {
+      const text = document.getElementById("audit-json-data").textContent;
+      const fallback = () => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+  </script>
+</body>
+</html>

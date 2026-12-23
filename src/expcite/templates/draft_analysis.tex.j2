@@ -1,0 +1,12 @@
+% @expcite-meta: {"run_id": "((( record.run_id )))", "params_hash": "((( record.params_hash )))"}
+% Add \providecommand{\expcite}[2]{#2} in preamble (or \input{metrics_macros.tex}).
+
+\section*{Generalized Runge Interpolation Analysis}
+
+For the generalized Runge function $f(x) = 1 / (1 + \alpha x^2)$ with $\alpha = ((( alpha_str )))$ on $[((( domain_a ))), ((( domain_b )))]$ evaluated over $M = ((( record.params.eval_points )))$ points, increasing the order from $n = ((( n_min )))$ to $n = ((( n_max )))$ highlights the contrast between equidistant and non-uniform/piecewise schemes:
+
+\begin{itemize}
+  \item \textbf{Equidistant Lagrange}: At $n = ((( n_mid )))$, the $L_\infty$ error is \expcite{((( m_eq_mid.metric_id )))}{$((( m_eq_mid.latex_value )))$} ($L_2$ error \expcite{((( m_eq_mid_l2.metric_id )))}{$((( m_eq_mid_l2.latex_value )))$}), escalating to \expcite{((( m_eq_max.metric_id )))}{$((( m_eq_max.latex_value )))$} at $n = ((( n_max )))$ due to Runge oscillation.
+  \item \textbf{Chebyshev-Lobatto Lagrange}: Spectral clustering reduces the $L_\infty$ error to \expcite{((( m_cheb_mid.metric_id )))}{$((( m_cheb_mid.latex_value )))$} at $n = ((( n_mid )))$ and \expcite{((( m_cheb_max.metric_id )))}{$((( m_cheb_max.latex_value )))$} at $n = ((( n_max )))$ ($L_2$ error \expcite{((( m_cheb_max_l2.metric_id )))}{$((( m_cheb_max_l2.latex_value )))$}).
+  \item \textbf{Piecewise Cubic Baselines}: At $n = ((( n_max )))$, not-a-knot cubic spline reaches $L_\infty$ error \expcite{((( m_spline_max.metric_id )))}{$((( m_spline_max.latex_value )))$}, and PCHIP reaches \expcite{((( m_pchip_max.metric_id )))}{$((( m_pchip_max.latex_value )))$}.
+\end{itemize}

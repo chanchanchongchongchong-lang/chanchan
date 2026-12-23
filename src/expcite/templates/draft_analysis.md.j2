@@ -1,0 +1,10 @@
+<!-- @expcite-meta: {"run_id": "{{ record.run_id }}", "params_hash": "{{ record.params_hash }}"} -->
+# Generalized Runge Interpolation Analysis
+
+For the generalized Runge function $f(x) = 1 / (1 + \alpha x^2)$ with $\alpha = {{ alpha_str }}$ on $[{{ domain_a }}, {{ domain_b }}]$ evaluated over $M = {{ record.params.eval_points }}$ grid points, the multi-strategy interpolation comparison exhibits clear divergence vs. convergence regimes as polynomial order increases from $n = {{ n_min }}$ to $n = {{ n_max }}$:
+
+- **Equidistant Lagrange oscillation**: At $n = {{ n_mid }}$, the equidistant Lagrange interpolant records an $L_\infty$ error of {{ m_eq_mid.display_value }}<!--@expcite:{{ m_eq_mid.metric_id }}--> (RMS $L_2$ error {{ m_eq_mid_l2.display_value }}<!--@expcite:{{ m_eq_mid_l2.metric_id }}-->). By $n = {{ n_max }}$, Runge boundary oscillation drives the $L_\infty$ error to {{ m_eq_max.display_value }}<!--@expcite:{{ m_eq_max.metric_id }}-->.
+- **Chebyshev-Lobatto suppression**: Switching to second-kind Chebyshev-Lobatto nodes suppresses boundary oscillation, reducing the $L_\infty$ error to {{ m_cheb_mid.display_value }}<!--@expcite:{{ m_cheb_mid.metric_id }}--> at $n = {{ n_mid }}$ and {{ m_cheb_max.display_value }}<!--@expcite:{{ m_cheb_max.metric_id }}--> at $n = {{ n_max }}$ (RMS $L_2$ error {{ m_cheb_max_l2.display_value }}<!--@expcite:{{ m_cheb_max_l2.metric_id }}-->).
+- **Piecewise cubic baselines**: At $n = {{ n_max }}$, the not-a-knot cubic spline achieves an $L_\infty$ error of {{ m_spline_max.display_value }}<!--@expcite:{{ m_spline_max.metric_id }}-->, while shape-preserving PCHIP attains {{ m_pchip_max.display_value }}<!--@expcite:{{ m_pchip_max.metric_id }}-->.
+
+*Provenance*: `run_id={{ record.run_id }}`, `params_hash={{ record.params_hash }}`. Reproduce via `{{ record.reproduce_cmd }}`.

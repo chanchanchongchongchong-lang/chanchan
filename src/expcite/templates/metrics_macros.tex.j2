@@ -1,0 +1,20 @@
+% Usage: add \input{metrics_macros.tex} in your LaTeX preamble.
+% Safe alongside \usepackage{physics} and \usepackage{physics3} (no \expval collision).
+% @expcite-meta: {"run_id": "((( record.run_id )))", "params_hash": "((( record.params_hash )))"}
+% Reproduce: ((( record.reproduce_cmd )))
+
+\makeatletter
+\providecommand{\expcitedef}[2]{\@namedef{expciteval@\detokenize{#1}}{#2}}
+\providecommand{\expciteval}[1]{%
+  \@ifundefined{expciteval@\detokenize{#1}}{%
+    \textbf{[MISSING:\detokenize{#1}]}%
+  }{%
+    \@nameuse{expciteval@\detokenize{#1}}%
+  }%
+}
+\makeatother
+\providecommand{\expcite}[2]{#2}
+
+((* for metric in metrics_ordered *))
+\expcitedef{((( metric.metric_id )))}{((( metric.latex_value )))}
+((* endfor *))

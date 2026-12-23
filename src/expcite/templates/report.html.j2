@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>expcite Provenance Report — {{ record.run_id }}</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #5a6577;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --code-bg: #f1f5f9;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button.btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: all 0.12s ease;
+    }
+    button.btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    button.btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.btn-primary:hover {
+      background: #1e40af;
+      color: #fff;
+    }
+    .layout {
+      max-width: 1380px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: -4px 0 14px;
+    }
+    .figure-wrap img {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    table.academic {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      border-top: 2px solid #1e293b;
+      border-bottom: 2px solid #1e293b;
+    }
+    table.academic th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #475569;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    table.academic th.num, table.academic td.num {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    table.academic td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    table.academic tr.group-end td {
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .cite-val {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border-bottom: 1.5px dashed var(--accent);
+      background: var(--accent-soft);
+      color: #1e3a8a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.94em;
+      cursor: pointer;
+      transition: background 0.12s ease, box-shadow 0.12s ease;
+    }
+    .cite-val:hover {
+      background: #dbeafe;
+    }
+    .cite-val.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom-color: transparent;
+      box-shadow: 0 0 0 2px var(--accent-border);
+    }
+    .narrative p, .narrative li {
+      font-size: 14px;
+      color: #1f2937;
+    }
+    .narrative ul {
+      padding-left: 20px;
+      margin: 10px 0;
+    }
+    .drawer {
+      position: sticky;
+      top: 76px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .drawer-title {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .status-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid #a7f3d0;
+    }
+    .field {
+      margin-bottom: 11px;
+    }
+    .field-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .field-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      word-break: break-all;
+    }
+    .field-val.big {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    .drawer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .empty-state {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 6px;
+      text-align: center;
+    }
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">expcite</span>
+      <h1>Experiment Provenance Report</h1>
+      <div class="meta-pills">
+        <span class="pill">run={{ record.run_id }}</span>
+        <span class="pill">hash={{ record.params_hash }}</span>
+        <span class="pill">alpha={{ alpha_str }}</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="copyTextById('raw-latex-table', 'LaTeX three-line table copied!')">Copy LaTeX Table</button>
+      <button class="btn" onclick="copyTextById('raw-latex-macros', 'LaTeX macros copied!')">Copy Macros (.tex)</button>
+      <button class="btn btn-primary" onclick="copyReproduce()">Copy Reproduce Cmd</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="card">
+        <h2>1. Visualization: Runge Interpolation &amp; Convergence</h2>
+        <p class="hint">Generated offline with Matplotlib + SciencePlots (<code>no-latex</code>, embedded Base64 PNG).</p>
+        <div class="figure-wrap">
+          <img src="data:image/png;base64,{{ figure_png_b64 }}" alt="Generalized Runge interpolation and error convergence" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Citation-Bound Error Table</h2>
+        <p class="hint">Click any highlighted number below to inspect its exact full-precision float, parameters, hash, and solver source line.</p>
+        <table class="academic">
+          <thead>
+            <tr>
+              <th>Order $n$</th>
+              <th>Interpolation Method</th>
+              <th class="num">L_inf Error</th>
+              <th class="num">L_2 (RMS) Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in table_rows %}
+            <tr class="{% if row.group_end %}group-end{% endif %}">
+              <td>{{ row.n_display }}</td>
+              <td>{{ row.method_label }}</td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="{{ row.linf_id }}">{{ row.linf_display }}</span>
+              </td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="{{ row.l2_id }}">{{ row.l2_display }}</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card narrative">
+        <h2>3. Traceable Analysis Draft</h2>
+        <p class="hint">Every numerical claim in this paragraph carries an explicit <code>metric_id</code> anchor verified by <code>expcite verify</code>.</p>
+        <p>
+          For the generalized Runge function <em>f(x) = 1 / (1 + &alpha;x&sup2;)</em> with
+          <code>&alpha; = {{ alpha_str }}</code> on <code>[{{ domain_a }}, {{ domain_b }}]</code>
+          (<code>M = {{ record.params.eval_points }}</code> evaluation points), increasing polynomial order
+          from <code>n = {{ n_min }}</code> to <code>n = {{ n_max }}</code> reveals:
+        </p>
+        <ul>
+          <li>
+            <strong>Equidistant Lagrange oscillation</strong>: At <code>n = {{ n_mid }}</code>, the
+            L<sub>&infin;</sub> error is
+            <span class="cite-val" data-metric-id="{{ m_eq_mid.metric_id }}">{{ m_eq_mid.display_value }}</span>
+            (L<sub>2</sub> error <span class="cite-val" data-metric-id="{{ m_eq_mid_l2.metric_id }}">{{ m_eq_mid_l2.display_value }}</span>),
+            diverging to <span class="cite-val" data-metric-id="{{ m_eq_max.metric_id }}">{{ m_eq_max.display_value }}</span> at <code>n = {{ n_max }}</code>.
+          </li>
+          <li>
+            <strong>Chebyshev-Lobatto suppression</strong>: Non-uniform boundary clustering reduces the
+            L<sub>&infin;</sub> error to
+            <span class="cite-val" data-metric-id="{{ m_cheb_mid.metric_id }}">{{ m_cheb_mid.display_value }}</span>
+            at <code>n = {{ n_mid }}</code> and
+            <span class="cite-val" data-metric-id="{{ m_cheb_max.metric_id }}">{{ m_cheb_max.display_value }}</span>
+            at <code>n = {{ n_max }}</code>
+            (L<sub>2</sub> error <span class="cite-val" data-metric-id="{{ m_cheb_max_l2.metric_id }}">{{ m_cheb_max_l2.display_value }}</span>).
+          </li>
+          <li>
+            <strong>Piecewise cubic baselines</strong>: At <code>n = {{ n_max }}</code>, not-a-knot cubic spline reaches
+            <span class="cite-val" data-metric-id="{{ m_spline_max.metric_id }}">{{ m_spline_max.display_value }}</span>,
+            while shape-preserving PCHIP attains
+            <span class="cite-val" data-metric-id="{{ m_pchip_max.metric_id }}">{{ m_pchip_max.display_value }}</span>.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <aside class="drawer" id="provenance-drawer">
+      <div class="drawer-header">
+        <span class="drawer-title">Numerical Provenance Card</span>
+        <span class="status-chip">VERIFIED SOURCE</span>
+      </div>
+      <div id="drawer-body">
+        <div class="empty-state">
+          Click any dashed numerical value in the table or narrative to inspect its full experimental provenance.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast"></div>
+
+  <script id="expcite-provenance" type="application/json">{{ provenance_json | safe }}</script>
+  <script id="raw-latex-table" type="text/plain">{{ latex_table_text | safe }}</script>
+  <script id="raw-latex-macros" type="text/plain">{{ latex_macros_text | safe }}</script>
+
+  <script>
+    const PROV = JSON.parse(document.getElementById("expcite-provenance").textContent);
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(msg);
+      } catch (e) {
+        showToast("Copy failed; please copy manually.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyString(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(msg),
+          () => fallbackCopy(text, msg)
+        );
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+
+    function copyTextById(id, msg) {
+      const text = document.getElementById(id).textContent;
+      copyString(text, msg);
+    }
+
+    function copyReproduce() {
+      copyString(PROV.reproduce_cmd, "Reproduce command copied!");
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderDrawer(metricId) {
+      const m = PROV.metrics[metricId];
+      if (!m) return;
+
+      document.querySelectorAll(".cite-val").forEach((el) => {
+        el.classList.toggle("active", el.dataset.metricId === metricId);
+      });
+
+      const latexMacro = `\\expciteval{${m.metric_id}}`;
+      const mdAnchor = `${m.display_value}<!--@expcite:${m.metric_id}-->`;
+
+      document.getElementById("drawer-body").innerHTML = `
+        <div class="field">
+          <div class="field-label">Display Value &amp; Label</div>
+          <div class="field-val big">${escapeHtml(m.display_value)}</div>
+          <div style="font-size:12.5px; color:#475569; margin-top:4px;">${escapeHtml(m.label)}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Metric ID</div>
+          <div class="field-val">${escapeHtml(m.metric_id)}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Full-Precision Raw Float</div>
+          <div class="field-val">${escapeHtml(String(m.raw_value))}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Formula Definition</div>
+          <div class="field-val">${escapeHtml(m.formula_desc)}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Experiment Snapshot</div>
+          <div class="field-val">run_id=${escapeHtml(PROV.run_id)}<br/>params_hash=${escapeHtml(PROV.params_hash)}<br/>alpha=${escapeHtml(PROV.params.alpha)}, domain=[${escapeHtml(PROV.params.domain.join(", "))}], M=${escapeHtml(PROV.params.eval_points)}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Source &amp; Environment</div>
+          <div class="field-val">source=${escapeHtml(m.source_ref)}<br/>python=${escapeHtml(PROV.environment.python)}, numpy=${escapeHtml(PROV.environment.numpy)}, scipy=${escapeHtml(PROV.environment.scipy)}<br/>solver_sha256=${escapeHtml(PROV.environment.solver_file_sha256.slice(0, 16))}...</div>
+        </div>
+        <div class="drawer-actions">
+          <button class="btn" id="btn-copy-macro">Copy \\expciteval</button>
+          <button class="btn" id="btn-copy-md">Copy MD Anchor</button>
+          <button class="btn btn-primary" id="btn-copy-cmd">Copy Reproduce</button>
+        </div>
+      `;
+
+      document.getElementById("btn-copy-macro").onclick = () => copyString(latexMacro, "LaTeX macro copied!");
+      document.getElementById("btn-copy-md").onclick = () => copyString(mdAnchor, "Markdown anchor copied!");
+      document.getElementById("btn-copy-cmd").onclick = () => copyReproduce();
+    }
+
+    document.querySelectorAll(".cite-val").forEach((el) => {
+      el.addEventListener("click", () => renderDrawer(el.dataset.metricId));
+    });
+
+    // Auto-select the signature Chebyshev n=16 L_inf metric if present, else first metric
+    const defaultId = PROV.metrics["runge.n16.lagrange_chebyshev.linf"]
+      ? "runge.n16.lagrange_chebyshev.linf"
+      : Object.keys(PROV.metrics)[0];
+    if (defaultId) renderDrawer(defaultId);
+  </script>
+</body>
+</html>
