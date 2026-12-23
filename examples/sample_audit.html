@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>expcite Audit Report — examples/tampered_draft.md</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #5a6577;
+      --border: #e2e8f0;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-banner {
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .status-banner.pass { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    .status-banner.fail { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .container {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi-val.err { color: var(--err); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.ok { color: var(--ok); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15.5px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: #f8fafc; font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .badge-ERROR { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .badge-WARNING { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+    .badge-PASS { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .source-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      background: #fcfcfd;
+    }
+    .src-line {
+      display: flex;
+      padding: 2px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .src-line.hl-ERROR { background: var(--err-bg); }
+    .src-line.hl-WARNING { background: var(--warn-bg); }
+    .src-line.hl-PASS { background: #f0fdf4; }
+    .ln {
+      width: 42px;
+      flex-shrink: 0;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-size: 16px;">expcite Manuscript Audit Report</strong>
+      <div style="font-size: 12.5px; color: var(--muted); margin-top: 2px;">
+        Document: <code>examples/tampered_draft.md</code> &middot;
+        Provenance Run: <code>20261223T111057Z_932d0b</code> &middot;
+        Provenance Hash: <code>932d0b0337af</code>
+        &middot; Document Hash: <code>4c8c6f0184b7</code>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button type="button" onclick="copyAuditSummary()" style="cursor:pointer; border:1px solid var(--border); background:#fff; padding:5px 10px; border-radius:6px; font-size:12px;">Copy Audit JSON</button>
+      <span class="status-banner fail">
+AUDIT FAILED (EXIT 1)      </span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="summary-grid">
+      <div class="kpi">
+        <div class="kpi-label">Checked Anchors</div>
+        <div class="kpi-val">4</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Errors</div>
+        <div class="kpi-val err">4</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Warnings (Unanchored)</div>
+        <div class="kpi-val warn">1</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Strict Mode</div>
+        <div class="kpi-val">OFF</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Findings Breakdown</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Line</th>
+            <th>Severity / Code</th>
+            <th>Metric ID</th>
+            <th>Reported vs Expected</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>L1</code></td>
+            <td><span class="badge badge-ERROR">ERROR: STALE_RUN</span></td>
+            <td>—</td>
+            <td>
+<code>4c8c6f0184b7</code> &rarr; <code>932d0b0337af</code>            </td>
+            <td>Document header params_hash '4c8c6f0184b7' does not match provenance params_hash '932d0b0337af' (run_id=20261223T111057Z_932d0b).</td>
+          </tr>
+          <tr>
+            <td><code>L6</code></td>
+            <td><span class="badge badge-PASS">PASS: PASS</span></td>
+            <td><code>runge.n16.lagrange_chebyshev.linf</code></td>
+            <td>
+<code>0.037</code> &rarr; <code>3.671e-02</code>            </td>
+            <td>Verified within Half-ULP tolerance (|diff|=2.871e-04 <= 5.000e-04).</td>
+          </tr>
+          <tr>
+            <td><code>L7</code></td>
+            <td><span class="badge badge-ERROR">ERROR: VALUE_MISMATCH</span></td>
+            <td><code>runge.n16.lagrange_chebyshev.linf</code></td>
+            <td>
+<code>3.672e-02</code> &rarr; <code>3.671e-02</code>            </td>
+            <td>Value mismatch for 'runge.n16.lagrange_chebyshev.linf': reported '3.672e-02' vs true 3.671290e-02 (|diff|=7.101e-06 > Half-ULP tol 5.000e-06).</td>
+          </tr>
+          <tr>
+            <td><code>L8</code></td>
+            <td><span class="badge badge-ERROR">ERROR: VALUE_MISMATCH</span></td>
+            <td><code>runge.n16.lagrange_chebyshev.linf</code></td>
+            <td>
+<code>6.256e-03</code> &rarr; <code>3.671e-02</code>            </td>
+            <td>Value mismatch for 'runge.n16.lagrange_chebyshev.linf': reported '6.256e-03' vs true 3.671290e-02 (|diff|=3.046e-02 > Half-ULP tol 5.000e-07).</td>
+          </tr>
+          <tr>
+            <td><code>L8</code></td>
+            <td><span class="badge badge-ERROR">ERROR: VALUE_MISMATCH</span></td>
+            <td><code>runge.n20.lagrange_equidistant.linf</code></td>
+            <td>
+<code>1.234e+00</code> &rarr; <code>5.982e+01</code>            </td>
+            <td>Value mismatch for 'runge.n20.lagrange_equidistant.linf': reported '1.234e+00' vs true 5.982231e+01 (|diff|=5.859e+01 > Half-ULP tol 5.001e-04).</td>
+          </tr>
+          <tr>
+            <td><code>L9</code></td>
+            <td><span class="badge badge-WARNING">WARNING: UNANCHORED_NUMBER</span></td>
+            <td>—</td>
+            <td>
+<code>1.482e-03</code>            </td>
+            <td>Unanchored numerical claim '1.482e-03' has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Annotated Source Preview</h2>
+      <div class="source-box">
+        <div class="src-line hl-ERROR">
+          <span class="ln">1</span>
+          <span><!-- @expcite-meta: {"run_id": "20261223T000000Z_4c8c6f", "params_hash": "4c8c6f0184b7"} --></span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">2</span>
+          <span># Tampered Generalized Runge Draft (Demo Fixture)</span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">3</span>
+          <span></span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">4</span>
+          <span>This demo manuscript is intentionally seeded with realistic scientific writing errors for `expcite verify` (evaluated against the canonical `alpha = 25.0`, `n_list = [8, 12, 16, 20]` run):</span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">5</span>
+          <span></span>
+        </div>
+        <div class="src-line hl-PASS">
+          <span class="ln">6</span>
+          <span>1. **Legitimate Half-ULP rounding (should PASS and be preserved by `--sync`)**: At $n = 16$, Chebyshev-Lobatto interpolation achieves an $L_\infty$ error of approximately 0.037<!--@expcite:runge.n16.lagrange_chebyshev.linf-->.</span>
+        </div>
+        <div class="src-line hl-ERROR">
+          <span class="ln">7</span>
+          <span>2. **Last-digit manual transcription typo (+1 ULP, should FAIL `VALUE_MISMATCH`)**: Reporting the same metric at 4 significant figures as 3.672e-02<!--@expcite:runge.n16.lagrange_chebyshev.linf--> exceeds the Half-ULP tolerance.</span>
+        </div>
+        <div class="src-line hl-ERROR">
+          <span class="ln">8</span>
+          <span>3. **Stale value left over from an earlier `alpha = 10.0` run (should FAIL `VALUE_MISMATCH`, paired with stale header hash `STALE_RUN`)**: The Chebyshev-Lobatto $L_\infty$ error at $n = 16$ was still listed as 6.256e-03<!--@expcite:runge.n16.lagrange_chebyshev.linf--> while the $n = 20$ equidistant error remained 1.234e+00<!--@expcite:runge.n20.lagrange_equidistant.linf-->.</span>
+        </div>
+        <div class="src-line hl-WARNING">
+          <span class="ln">9</span>
+          <span>4. **Unanchored numerical claim (should emit `UNANCHORED_NUMBER` WARNING; fails only under `--strict`)**: An informal note claimed that boundary error dropped to 1.482e-03 without linking to any provenance record.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script id="audit-json-data" type="application/json">{"document_path":"examples/tampered_draft.md","provenance_run_id":"20261223T111057Z_932d0b","provenance_params_hash":"932d0b0337af","document_params_hash":"4c8c6f0184b7","strict":false,"passed":false,"exit_code":1,"checked_anchors":4,"error_count":4,"warning_count":1,"findings":[{"code":"STALE_RUN","severity":"ERROR","line":1,"metric_id":null,"reported_text":"4c8c6f0184b7","expected_display":"932d0b0337af","raw_value":null,"abs_diff":null,"tolerance":null,"message":"Document header params_hash '4c8c6f0184b7' does not match provenance params_hash '932d0b0337af' (run_id=20261223T111057Z_932d0b)."},{"code":"PASS","severity":"PASS","line":6,"metric_id":"runge.n16.lagrange_chebyshev.linf","reported_text":"0.037","expected_display":"3.671e-02","raw_value":0.03671289906931724,"abs_diff":0.00028710093068276,"tolerance":0.0005000000367128991,"message":"Verified within Half-ULP tolerance (|diff|=2.871e-04 <= 5.000e-04)."},{"code":"VALUE_MISMATCH","severity":"ERROR","line":7,"metric_id":"runge.n16.lagrange_chebyshev.linf","reported_text":"3.672e-02","expected_display":"3.671e-02","raw_value":0.03671289906931724,"abs_diff":7.10093068276e-6,"tolerance":5.000036712899069e-6,"message":"Value mismatch for 'runge.n16.lagrange_chebyshev.linf': reported '3.672e-02' vs true 3.671290e-02 (|diff|=7.101e-06 > Half-ULP tol 5.000e-06)."},{"code":"VALUE_MISMATCH","severity":"ERROR","line":8,"metric_id":"runge.n16.lagrange_chebyshev.linf","reported_text":"6.256e-03","expected_display":"3.671e-02","raw_value":0.03671289906931724,"abs_diff":0.03045689906931724,"tolerance":5.000367128990693e-7,"message":"Value mismatch for 'runge.n16.lagrange_chebyshev.linf': reported '6.256e-03' vs true 3.671290e-02 (|diff|=3.046e-02 > Half-ULP tol 5.000e-07)."},{"code":"VALUE_MISMATCH","severity":"ERROR","line":8,"metric_id":"runge.n20.lagrange_equidistant.linf","reported_text":"1.234e+00","expected_display":"5.982e+01","raw_value":59.82230871076293,"abs_diff":58.58830871076293,"tolerance":0.0005000598223087108,"message":"Value mismatch for 'runge.n20.lagrange_equidistant.linf': reported '1.234e+00' vs true 5.982231e+01 (|diff|=5.859e+01 > Half-ULP tol 5.001e-04)."},{"code":"UNANCHORED_NUMBER","severity":"WARNING","line":9,"metric_id":null,"reported_text":"1.482e-03","expected_display":null,"raw_value":null,"abs_diff":null,"tolerance":null,"message":"Unanchored numerical claim '1.482e-03' has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric."}]}</script>
+  <script>
+    function copyAuditSummary() {
+      const text = document.getElementById("audit-json-data").textContent;
+      const fallback = () => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+  </script>
+</body>
+</html>
