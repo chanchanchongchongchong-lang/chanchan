@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>expcite Audit Report — examples/ai_eval/rag_eval_draft.md</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #5a6577;
+      --border: #e2e8f0;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-banner {
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .status-banner.pass { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    .status-banner.fail { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .container {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi-val.err { color: var(--err); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.ok { color: var(--ok); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15.5px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: #f8fafc; font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .badge-ERROR { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
+    .badge-WARNING { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+    .badge-PASS { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+    .hist-box {
+      margin-top: 6px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 12px;
+    }
+    .hist-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .source-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      background: #fcfcfd;
+    }
+    .src-line {
+      display: flex;
+      padding: 2px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .src-line.hl-ERROR { background: var(--err-bg); }
+    .src-line.hl-WARNING { background: var(--warn-bg); }
+    .src-line.hl-PASS { background: #f0fdf4; }
+    .ln {
+      width: 42px;
+      flex-shrink: 0;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-size: 16px;">expcite Manuscript Audit Report</strong>
+      <div style="font-size: 12.5px; color: var(--muted); margin-top: 2px;">
+        Document: <code>examples/ai_eval/rag_eval_draft.md</code> &middot;
+        Provenance Run: <code>20261224T100554Z_c7875c</code> &middot;
+        Provenance Hash: <code>c7875ca61e5d</code>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button type="button" onclick="copyAuditSummary()" style="cursor:pointer; border:1px solid var(--border); background:#fff; padding:5px 10px; border-radius:6px; font-size:12px;">Copy Audit JSON</button>
+      <span class="status-banner fail">
+AUDIT FAILED (EXIT 1)      </span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="summary-grid">
+      <div class="kpi">
+        <div class="kpi-label">Checked Anchors</div>
+        <div class="kpi-val">3</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Errors</div>
+        <div class="kpi-val err">2</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Warnings (Unanchored)</div>
+        <div class="kpi-val warn">1</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Strict Mode</div>
+        <div class="kpi-val">OFF</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Findings Breakdown</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Line</th>
+            <th>Severity / Code</th>
+            <th>Metric ID</th>
+            <th>Reported vs Expected</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>L5</code></td>
+            <td><span class="badge badge-PASS">PASS: PASS</span></td>
+            <td><code>rag.accuracy</code></td>
+            <td>
+<code>0.91</code> &rarr; <code>0.9134</code>            </td>
+            <td>
+              <div>Verified within Half-ULP tolerance (|diff|=3.400e-03 &lt;= 5.000e-03).</div>
+            </td>
+          </tr>
+          <tr>
+            <td><code>L6</code></td>
+            <td><span class="badge badge-ERROR">ERROR: VALUE_MISMATCH</span></td>
+            <td><code>rag.f1</code></td>
+            <td>
+<code>0.842</code> &rarr; <code>0.8926</code>            </td>
+            <td>
+              <div>Value mismatch for &#39;rag.f1&#39;: reported &#39;0.842&#39; vs true 8.926000e-01 (|diff|=5.060e-02 &gt; Half-ULP tol 5.000e-04). Matches historical run &#39;20261224T100553Z_959bf2&#39; (model=qwen2.5-7b-instruct, top_k=3, reranker=none, chunk_size=512, hash=959bf2dd6529).</div>
+              <div class="hist-box">
+                <div class="hist-title">
+                  Historical Experiment Match
+                </div>
+                Originated from run <code>20261224T100553Z_959bf2</code>
+                (<code>hash=959bf2dd6529</code>,
+                <code>model=qwen2.5-7b-instruct</code>,
+                <code>top_k=3</code>,
+                <code>reranker=none</code>,
+                <code>chunk_size=512</code>).
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td><code>L7</code></td>
+            <td><span class="badge badge-ERROR">ERROR: VALUE_MISMATCH</span></td>
+            <td><code>rag.mrr_at_5</code></td>
+            <td>
+<code>0.8463</code> &rarr; <code>0.8462</code>            </td>
+            <td>
+              <div>Value mismatch for &#39;rag.mrr_at_5&#39;: reported &#39;0.8463&#39; vs true 8.462000e-01 (|diff|=1.000e-04 &gt; Half-ULP tol 5.000e-05).</div>
+            </td>
+          </tr>
+          <tr>
+            <td><code>L8</code></td>
+            <td><span class="badge badge-WARNING">WARNING: UNANCHORED_NUMBER</span></td>
+            <td>—</td>
+            <td>
+<code>18.45</code>            </td>
+            <td>
+              <div>Unanchored numerical claim &#39;18.45&#39; has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric.</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Annotated Source Preview</h2>
+      <div class="source-box">
+        <div class="src-line ">
+          <span class="ln">1</span>
+          <span># RAG Retrieval &amp; Reranking Evaluation Draft (V1.2 Universal Demo)</span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">2</span>
+          <span></span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">3</span>
+          <span>After upgrading retrieval to `top_k = 5` with `bge-reranker-v2` on `chunk_size = 512`, our offline evaluation benchmark shows:</span>
+        </div>
+        <div class="src-line ">
+          <span class="ln">4</span>
+          <span></span>
+        </div>
+        <div class="src-line hl-PASS">
+          <span class="ln">5</span>
+          <span>1. **Legitimate Half-ULP rounding (PASS)**: Overall answer accuracy reached 0.91&lt;!--@expcite:rag.accuracy--&gt; across the held-out QA split.</span>
+        </div>
+        <div class="src-line hl-ERROR">
+          <span class="ln">6</span>
+          <span>2. **Stale metric left over from v1 `top_k = 3`, `reranker = none` run (VALUE_MISMATCH + automatic historical attribution)**: Token F1 was still reported as 0.842&lt;!--@expcite:rag.f1--&gt; from the previous baseline run.</span>
+        </div>
+        <div class="src-line hl-ERROR">
+          <span class="ln">7</span>
+          <span>3. **Manual transcription typo (+1 ULP, VALUE_MISMATCH)**: Retrieval MRR@5 was mistyped as 0.8463&lt;!--@expcite:rag.mrr_at_5--&gt; instead of `0.8462`.</span>
+        </div>
+        <div class="src-line hl-WARNING">
+          <span class="ln">8</span>
+          <span>4. **Unanchored claim (WARNING under default, ERROR under `--strict`)**: An informal note claimed memory usage dropped by 18.45 GB without any provenance anchor.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script id="audit-json-data" type="application/json">{"checked_anchors": 3, "document_params_hash": null, "document_path": "examples/ai_eval/rag_eval_draft.md", "error_count": 2, "exit_code": 1, "findings": [{"abs_diff": 0.0034, "code": "PASS", "expected_display": "0.9134", "line": 5, "matched_historical_run": null, "message": "Verified within Half-ULP tolerance (|diff|=3.400e-03 \u003c= 5.000e-03).", "metric_id": "rag.accuracy", "raw_value": 0.9134, "reported_text": "0.91", "severity": "PASS", "tolerance": 0.0050000000009134}, {"abs_diff": 0.0506, "code": "VALUE_MISMATCH", "expected_display": "0.8926", "line": 6, "matched_historical_run": {"candidate_count": 1, "created_at_utc": "2026-12-24T10:05:53Z", "display_value": "0.8421", "matched_raw_value": 0.8421, "params": {"chunk_size": 512, "model": "qwen2.5-7b-instruct", "reranker": "none", "top_k": 3}, "params_hash": "959bf2dd6529", "run_id": "20261224T100553Z_959bf2"}, "message": "Value mismatch for \u0027rag.f1\u0027: reported \u00270.842\u0027 vs true 8.926000e-01 (|diff|=5.060e-02 \u003e Half-ULP tol 5.000e-04). Matches historical run \u002720261224T100553Z_959bf2\u0027 (model=qwen2.5-7b-instruct, top_k=3, reranker=none, chunk_size=512, hash=959bf2dd6529).", "metric_id": "rag.f1", "raw_value": 0.8926, "reported_text": "0.842", "severity": "ERROR", "tolerance": 0.0005000000008926}, {"abs_diff": 0.0001, "code": "VALUE_MISMATCH", "expected_display": "0.8462", "line": 7, "matched_historical_run": null, "message": "Value mismatch for \u0027rag.mrr_at_5\u0027: reported \u00270.8463\u0027 vs true 8.462000e-01 (|diff|=1.000e-04 \u003e Half-ULP tol 5.000e-05).", "metric_id": "rag.mrr_at_5", "raw_value": 0.8462, "reported_text": "0.8463", "severity": "ERROR", "tolerance": 5.00000008462e-05}, {"abs_diff": null, "code": "UNANCHORED_NUMBER", "expected_display": null, "line": 8, "matched_historical_run": null, "message": "Unanchored numerical claim \u002718.45\u0027 has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric.", "metric_id": null, "raw_value": null, "reported_text": "18.45", "severity": "WARNING", "tolerance": null}], "passed": false, "provenance_params_hash": "c7875ca61e5d", "provenance_run_id": "20261224T100554Z_c7875c", "strict": false, "warning_count": 1}</script>
+  <script>
+    function copyAuditSummary() {
+      const text = document.getElementById("audit-json-data").textContent;
+      const fallback = () => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <title>expcite Audit Report — examples/tampered_draft.md</title>
   <style>
     :root {
@@ -153,7 +154,7 @@
       <strong style="font-size: 16px;">expcite Manuscript Audit Report</strong>
       <div style="font-size: 12.5px; color: var(--muted); margin-top: 2px;">
         Document: <code>examples/tampered_draft.md</code> &middot;
-        Provenance Run: <code>20261224T060931Z_932d0b</code> &middot;
+        Provenance Run: <code>20261224T100601Z_932d0b</code> &middot;
         Provenance Hash: <code>932d0b0337af</code>
         &middot; Document Hash: <code>4c8c6f0184b7</code>
       </div>
@@ -205,7 +206,7 @@ AUDIT FAILED (EXIT 1)      </span>
             <td>
 <code>4c8c6f0184b7</code> &rarr; <code>932d0b0337af</code>            </td>
             <td>
-              <div>Document header params_hash &#39;4c8c6f0184b7&#39; does not match provenance params_hash &#39;932d0b0337af&#39; (run_id=20261224T060931Z_932d0b).</div>
+              <div>Document header params_hash &#39;4c8c6f0184b7&#39; does not match provenance params_hash &#39;932d0b0337af&#39; (run_id=20261224T100601Z_932d0b).</div>
             </td>
           </tr>
           <tr>
@@ -235,15 +236,18 @@ AUDIT FAILED (EXIT 1)      </span>
             <td>
 <code>6.256e-03</code> &rarr; <code>3.671e-02</code>            </td>
             <td>
-              <div>Value mismatch for &#39;runge.n16.lagrange_chebyshev.linf&#39;: reported &#39;6.256e-03&#39; vs true 3.671290e-02 (|diff|=3.046e-02 &gt; Half-ULP tol 5.000e-07). Matches historical run &#39;20261224T060926Z_4c8c6f&#39; (alpha=10, domain=[-1, 1], n_list=[8, 12, 16, 20], eval_points=2001, hash=4c8c6f0184b7).</div>
+              <div>Value mismatch for &#39;runge.n16.lagrange_chebyshev.linf&#39;: reported &#39;6.256e-03&#39; vs true 3.671290e-02 (|diff|=3.046e-02 &gt; Half-ULP tol 5.000e-07). Matches historical run &#39;20261224T100557Z_4c8c6f&#39; (alpha=10.0, domain=[-1.0, 1.0], eval_points=2001, methods=[&#39;lagrange_equidistant&#39;, &#39;lagrange_chebyshev&#39;, &#39;cubic_spline&#39;, &#39;pchip&#39;], n_list=[8, 12, 16, 20], hash=4c8c6f0184b7).</div>
               <div class="hist-box">
-                <div class="hist-title">Historical Experiment Match</div>
-                Originated from run <code>20261224T060926Z_4c8c6f</code>
+                <div class="hist-title">
+                  Historical Experiment Match
+                </div>
+                Originated from run <code>20261224T100557Z_4c8c6f</code>
                 (<code>hash=4c8c6f0184b7</code>,
                 <code>alpha=10.0</code>,
                 <code>domain=[-1.0, 1.0]</code>,
-                <code>n_list=[8, 12, 16, 20]</code>,
-                <code>eval_points=2001</code>).
+                <code>eval_points=2001</code>,
+                <code>methods=[&#39;lagrange_equidistant&#39;, &#39;lagrange_chebyshev&#39;, &#39;cubic_spline&#39;, &#39;pchip&#39;]</code>,
+                <code>n_list=[8, 12, 16, 20]</code>).
               </div>
             </td>
           </tr>
@@ -313,7 +317,7 @@ AUDIT FAILED (EXIT 1)      </span>
       </div>
     </div>
   </main>
-  <script id="audit-json-data" type="application/json">{"checked_anchors": 4, "document_params_hash": "4c8c6f0184b7", "document_path": "examples/tampered_draft.md", "error_count": 4, "exit_code": 1, "findings": [{"abs_diff": null, "code": "STALE_RUN", "expected_display": "932d0b0337af", "line": 1, "matched_historical_run": null, "message": "Document header params_hash \u00274c8c6f0184b7\u0027 does not match provenance params_hash \u0027932d0b0337af\u0027 (run_id=20261224T060931Z_932d0b).", "metric_id": null, "raw_value": null, "reported_text": "4c8c6f0184b7", "severity": "ERROR", "tolerance": null}, {"abs_diff": 0.000287100930682594, "code": "PASS", "expected_display": "3.671e-02", "line": 6, "matched_historical_run": null, "message": "Verified within Half-ULP tolerance (|diff|=2.871e-04 \u003c= 5.000e-04).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.036712899069317406, "reported_text": "0.037", "severity": "PASS", "tolerance": 0.0005000000000367129}, {"abs_diff": 7.100930682594e-06, "code": "VALUE_MISMATCH", "expected_display": "3.671e-02", "line": 7, "matched_historical_run": null, "message": "Value mismatch for \u0027runge.n16.lagrange_chebyshev.linf\u0027: reported \u00273.672e-02\u0027 vs true 3.671290e-02 (|diff|=7.101e-06 \u003e Half-ULP tol 5.000e-06).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.036712899069317406, "reported_text": "3.672e-02", "severity": "ERROR", "tolerance": 5.0000000367128995e-06}, {"abs_diff": 0.030456899069317405, "code": "VALUE_MISMATCH", "expected_display": "3.671e-02", "line": 8, "matched_historical_run": {"alpha": 10.0, "created_at_utc": "2026-12-24T06:09:26Z", "display_value": "6.256e-03", "domain": [-1.0, 1.0], "eval_points": 2001, "n_list": [8, 12, 16, 20], "params_hash": "4c8c6f0184b7", "run_id": "20261224T060926Z_4c8c6f"}, "message": "Value mismatch for \u0027runge.n16.lagrange_chebyshev.linf\u0027: reported \u00276.256e-03\u0027 vs true 3.671290e-02 (|diff|=3.046e-02 \u003e Half-ULP tol 5.000e-07). Matches historical run \u002720261224T060926Z_4c8c6f\u0027 (alpha=10, domain=[-1, 1], n_list=[8, 12, 16, 20], eval_points=2001, hash=4c8c6f0184b7).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.036712899069317406, "reported_text": "6.256e-03", "severity": "ERROR", "tolerance": 5.00000036712899e-07}, {"abs_diff": 58.588308710749494, "code": "VALUE_MISMATCH", "expected_display": "5.982e+01", "line": 8, "matched_historical_run": null, "message": "Value mismatch for \u0027runge.n20.lagrange_equidistant.linf\u0027: reported \u00271.234e+00\u0027 vs true 5.982231e+01 (|diff|=5.859e+01 \u003e Half-ULP tol 5.000e-04).", "metric_id": "runge.n20.lagrange_equidistant.linf", "raw_value": 59.822308710749496, "reported_text": "1.234e+00", "severity": "ERROR", "tolerance": 0.0005000000598223087}, {"abs_diff": null, "code": "UNANCHORED_NUMBER", "expected_display": null, "line": 9, "matched_historical_run": null, "message": "Unanchored numerical claim \u00271.482e-03\u0027 has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric.", "metric_id": null, "raw_value": null, "reported_text": "1.482e-03", "severity": "WARNING", "tolerance": null}], "passed": false, "provenance_params_hash": "932d0b0337af", "provenance_run_id": "20261224T060931Z_932d0b", "strict": false, "warning_count": 1}</script>
+  <script id="audit-json-data" type="application/json">{"checked_anchors": 4, "document_params_hash": "4c8c6f0184b7", "document_path": "examples/tampered_draft.md", "error_count": 4, "exit_code": 1, "findings": [{"abs_diff": null, "code": "STALE_RUN", "expected_display": "932d0b0337af", "line": 1, "matched_historical_run": null, "message": "Document header params_hash \u00274c8c6f0184b7\u0027 does not match provenance params_hash \u0027932d0b0337af\u0027 (run_id=20261224T100601Z_932d0b).", "metric_id": null, "raw_value": null, "reported_text": "4c8c6f0184b7", "severity": "ERROR", "tolerance": null}, {"abs_diff": 0.00028710093068276, "code": "PASS", "expected_display": "3.671e-02", "line": 6, "matched_historical_run": null, "message": "Verified within Half-ULP tolerance (|diff|=2.871e-04 \u003c= 5.000e-04).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.03671289906931724, "reported_text": "0.037", "severity": "PASS", "tolerance": 0.0005000000000367129}, {"abs_diff": 7.10093068276e-06, "code": "VALUE_MISMATCH", "expected_display": "3.671e-02", "line": 7, "matched_historical_run": null, "message": "Value mismatch for \u0027runge.n16.lagrange_chebyshev.linf\u0027: reported \u00273.672e-02\u0027 vs true 3.671290e-02 (|diff|=7.101e-06 \u003e Half-ULP tol 5.000e-06).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.03671289906931724, "reported_text": "3.672e-02", "severity": "ERROR", "tolerance": 5.0000000367128995e-06}, {"abs_diff": 0.03045689906931724, "code": "VALUE_MISMATCH", "expected_display": "3.671e-02", "line": 8, "matched_historical_run": {"candidate_count": 1, "created_at_utc": "2026-12-24T10:05:57Z", "display_value": "6.256e-03", "matched_raw_value": 0.00625617273514345, "params": {"alpha": 10.0, "domain": [-1.0, 1.0], "eval_points": 2001, "methods": ["lagrange_equidistant", "lagrange_chebyshev", "cubic_spline", "pchip"], "n_list": [8, 12, 16, 20]}, "params_hash": "4c8c6f0184b7", "run_id": "20261224T100557Z_4c8c6f"}, "message": "Value mismatch for \u0027runge.n16.lagrange_chebyshev.linf\u0027: reported \u00276.256e-03\u0027 vs true 3.671290e-02 (|diff|=3.046e-02 \u003e Half-ULP tol 5.000e-07). Matches historical run \u002720261224T100557Z_4c8c6f\u0027 (alpha=10.0, domain=[-1.0, 1.0], eval_points=2001, methods=[\u0027lagrange_equidistant\u0027, \u0027lagrange_chebyshev\u0027, \u0027cubic_spline\u0027, \u0027pchip\u0027], n_list=[8, 12, 16, 20], hash=4c8c6f0184b7).", "metric_id": "runge.n16.lagrange_chebyshev.linf", "raw_value": 0.03671289906931724, "reported_text": "6.256e-03", "severity": "ERROR", "tolerance": 5.00000036712899e-07}, {"abs_diff": 58.58830871074535, "code": "VALUE_MISMATCH", "expected_display": "5.982e+01", "line": 8, "matched_historical_run": null, "message": "Value mismatch for \u0027runge.n20.lagrange_equidistant.linf\u0027: reported \u00271.234e+00\u0027 vs true 5.982231e+01 (|diff|=5.859e+01 \u003e Half-ULP tol 5.000e-04).", "metric_id": "runge.n20.lagrange_equidistant.linf", "raw_value": 59.82230871074535, "reported_text": "1.234e+00", "severity": "ERROR", "tolerance": 0.0005000000598223087}, {"abs_diff": null, "code": "UNANCHORED_NUMBER", "expected_display": null, "line": 9, "matched_historical_run": null, "message": "Unanchored numerical claim \u00271.482e-03\u0027 has no expcite provenance anchor. Bind it to a metric_id or ignore if non-metric.", "metric_id": null, "raw_value": null, "reported_text": "1.482e-03", "severity": "WARNING", "tolerance": null}], "passed": false, "provenance_params_hash": "932d0b0337af", "provenance_run_id": "20261224T100601Z_932d0b", "strict": false, "warning_count": 1}</script>
   <script>
     function copyAuditSummary() {
       const text = document.getElementById("audit-json-data").textContent;

@@ -1,14 +1,15 @@
-"""Typer CLI for expcite (human-friendly summaries + strict --json agent contract)."""
+"""Typer CLI for expcite (universal ingest + built-in demo + deterministic verify/diff)."""
 
 from __future__ import annotations
 
 import json
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import typer
 
+from expcite.core.ingest import ingest_metrics_file
 from expcite.core.provenance import (
     build_provenance_record,
     load_provenance,
@@ -18,15 +19,20 @@ from expcite.core.provenance import (
 )
 from expcite.core.runge import evaluate_run
 from expcite.render.artifacts import render_audit_html, render_run_artifacts
-from expcite.render.plots import render_runge_figures
 from expcite.schemas import DEFAULT_METHODS, ExperimentConfig, MethodName
 from expcite.verify.auditor import audit_document, sync_document
 
 app = typer.Typer(
     name="expcite",
-    help="Citation-grade numerical provenance, LaTeX/HTML generation, and deterministic verification.",
+    help="Universal citation-grade numerical provenance, LaTeX/HTML generation, and deterministic verification.",
     no_args_is_help=True,
 )
+demo_app = typer.Typer(
+    name="demo",
+    help="Built-in reproducible scientific demos.",
+    no_args_is_help=True,
+)
+app.add_typer(demo_app, name="demo")
 
 
 def _emit_json(payload: dict) -> None:
@@ -67,17 +73,36 @@ def _parse_methods(methods_str: Optional[str]) -> list[MethodName]:
     return out
 
 
-@app.command("run")
-def cmd_run(
-    alpha: float = typer.Option(25.0, "--alpha", help="Generalized Runge steepness parameter alpha > 0."),
-    nodes: str = typer.Option("8,12,16,20", "--nodes", help="Comma-separated polynomial orders n."),
-    domain: str = typer.Option("-1,1", "--domain", help="Interpolation interval 'a,b'."),
-    eval_points: int = typer.Option(2001, "--eval-points", help="Dense evaluation grid point count."),
-    methods: Optional[str] = typer.Option(None, "--methods", help="Comma-separated interpolation methods."),
-    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Parent directory for experiment run folders."),
-    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only to stdout."),
+def _parse_kv_params(items: list[str] | None) -> dict[str, Any]:
+    """Parse repeatable --param key=value CLI flags (auto-coercing JSON primitives when possible)."""
+    params: dict[str, Any] = {}
+    if not items:
+        return params
+    for raw in items:
+        if "=" not in raw:
+            raise typer.BadParameter(f"Invalid --param '{raw}'; expected 'key=value'.")
+        k, v_str = raw.split("=", 1)
+        k = k.strip()
+        if not k:
+            raise typer.BadParameter(f"Empty parameter key in '{raw}'.")
+        v_str = v_str.strip()
+        try:
+            params[k] = json.loads(v_str)
+        except json.JSONDecodeError:
+            params[k] = v_str
+    return params
+
+
+def _execute_runge_run(
+    *,
+    alpha: float,
+    nodes: str,
+    domain: str,
+    eval_points: int,
+    methods: Optional[str],
+    out_dir: Path,
+    json_out: bool,
 ) -> None:
-    """Run the generalized Runge benchmark and emit provenance, figures, LaTeX, and report.html."""
     try:
         config = ExperimentConfig(
             alpha=alpha,
@@ -100,14 +125,23 @@ def cmd_run(
     run_dir = out_dir / record.run_id
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    fig_paths = render_runge_figures(config=config, curves=curves, run_dir=run_dir)
-    for key, path in fig_paths.items():
-        register_artifact(record, key, path, run_dir)
+    fig_png_path: Path | None = None
+    plots_rendered = False
+    try:
+        from expcite.render.plots import render_runge_figures
+
+        fig_paths = render_runge_figures(config=config, curves=curves, run_dir=run_dir)
+        for key, path in fig_paths.items():
+            register_artifact(record, key, path, run_dir)
+        fig_png_path = fig_paths["figure_convergence_png"]
+        plots_rendered = True
+    except ImportError:
+        plots_rendered = False
 
     artifact_paths = render_run_artifacts(
         record=record,
         run_dir=run_dir,
-        figure_png_path=fig_paths["figure_convergence_png"],
+        figure_png_path=fig_png_path,
     )
     for key, path in artifact_paths.items():
         register_artifact(record, key, path, run_dir)
@@ -116,15 +150,15 @@ def cmd_run(
     write_provenance(record, prov_path)
     write_latest_pointer(out_dir, record.run_id)
 
-    run_dir_posix = run_dir.as_posix()
     summary_payload = {
         "ok": True,
         "run_id": record.run_id,
         "params_hash": record.params_hash,
-        "run_dir": run_dir_posix,
+        "run_dir": run_dir.as_posix(),
         "provenance_path": prov_path.as_posix(),
         "report_html": artifact_paths["html_report"].as_posix(),
         "metric_count": len(record.metrics),
+        "plots_rendered": plots_rendered,
         "reproduce_cmd": record.reproduce_cmd,
     }
 
@@ -136,6 +170,103 @@ def cmd_run(
         typer.echo(f"  Provenance JSON  : {prov_path.as_posix()}")
         typer.echo(f"  Interactive HTML : {artifact_paths['html_report'].as_posix()}")
         typer.echo(f"  LaTeX Table      : {artifact_paths['latex_table'].as_posix()}")
+        if not plots_rendered:
+            typer.echo("  Note             : Figures skipped (install optional extra `pip install -e \".[plot]\"`).")
+
+
+@app.command("ingest")
+def cmd_ingest(
+    input_file: Path = typer.Argument(..., help="Path to flat JSON or flat CSV metrics file."),
+    name: Optional[str] = typer.Option(None, "--name", help="Experiment name (defaults to filename stem)."),
+    param: Optional[list[str]] = typer.Option(None, "--param", "-p", help="Experiment parameter key=value (repeatable)."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Parent directory for experiment run folders."),
+    reproduce_cmd: Optional[str] = typer.Option(None, "--reproduce-cmd", help="Optional copyable reproduce command."),
+    json_out: bool = typer.Option(False, "--json", help="Emit strict JSON only to stdout."),
+) -> None:
+    """Ingest arbitrary experiment metrics from a flat JSON or CSV file into provenance.json + offline HTML."""
+    try:
+        cli_params = _parse_kv_params(param)
+        record, prov_path = ingest_metrics_file(
+            input_file,
+            params=cli_params,
+            experiment_name=name,
+            out_dir=out_dir,
+            reproduce_cmd=reproduce_cmd,
+            render_artifacts=True,
+        )
+    except Exception as exc:
+        if json_out:
+            _emit_json({"ok": False, "error": str(exc)})
+        else:
+            typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    run_dir = prov_path.parent
+    report_html = run_dir / "report.html"
+    payload = {
+        "ok": True,
+        "experiment_name": record.experiment_name,
+        "run_id": record.run_id,
+        "params_hash": record.params_hash,
+        "run_dir": run_dir.as_posix(),
+        "provenance_path": prov_path.as_posix(),
+        "report_html": report_html.as_posix(),
+        "metric_count": len(record.metrics),
+        "reproduce_cmd": record.reproduce_cmd,
+    }
+    if json_out:
+        _emit_json(payload)
+    else:
+        typer.echo(
+            f"[expcite] Ingest complete: {record.experiment_name} -> {record.run_id} (hash={record.params_hash})"
+        )
+        typer.echo(f"  Metrics recorded : {len(record.metrics)}")
+        typer.echo(f"  Provenance JSON  : {prov_path.as_posix()}")
+        typer.echo(f"  Interactive HTML : {report_html.as_posix()}")
+
+
+@demo_app.command("runge")
+def cmd_demo_runge(
+    alpha: float = typer.Option(25.0, "--alpha", help="Generalized Runge steepness parameter alpha > 0."),
+    nodes: str = typer.Option("8,12,16,20", "--nodes", help="Comma-separated polynomial orders n."),
+    domain: str = typer.Option("-1,1", "--domain", help="Interpolation interval 'a,b'."),
+    eval_points: int = typer.Option(2001, "--eval-points", help="Dense evaluation grid point count."),
+    methods: Optional[str] = typer.Option(None, "--methods", help="Comma-separated interpolation methods."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Parent directory for experiment run folders."),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only to stdout."),
+) -> None:
+    """Run the built-in Generalized Runge benchmark demo and emit provenance, LaTeX, and report.html."""
+    _execute_runge_run(
+        alpha=alpha,
+        nodes=nodes,
+        domain=domain,
+        eval_points=eval_points,
+        methods=methods,
+        out_dir=out_dir,
+        json_out=json_out,
+    )
+
+
+@app.command("run")
+def cmd_run(
+    alpha: float = typer.Option(25.0, "--alpha", help="Generalized Runge steepness parameter alpha > 0."),
+    nodes: str = typer.Option("8,12,16,20", "--nodes", help="Comma-separated polynomial orders n."),
+    domain: str = typer.Option("-1,1", "--domain", help="Interpolation interval 'a,b'."),
+    eval_points: int = typer.Option(2001, "--eval-points", help="Dense evaluation grid point count."),
+    methods: Optional[str] = typer.Option(None, "--methods", help="Comma-separated interpolation methods."),
+    out_dir: Path = typer.Option(Path("runs"), "--out-dir", help="Parent directory for experiment run folders."),
+    json_out: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only to stdout."),
+) -> None:
+    """Backward-compatible alias for `expcite demo runge`."""
+    _execute_runge_run(
+        alpha=alpha,
+        nodes=nodes,
+        domain=domain,
+        eval_points=eval_points,
+        methods=methods,
+        out_dir=out_dir,
+        json_out=json_out,
+    )
 
 
 @app.command("inspect")
@@ -182,8 +313,10 @@ def cmd_inspect(
             typer.echo(f"metric_id   : {m.metric_id}")
             typer.echo(f"  display   : {m.display_value}  (raw={m.raw_value!r})")
             typer.echo(f"  latex     : {m.latex_value}")
-            typer.echo(f"  formula   : {m.formula_desc}")
-            typer.echo(f"  source    : {m.source_ref}")
+            if m.formula_desc:
+                typer.echo(f"  formula   : {m.formula_desc}")
+            if m.source_ref:
+                typer.echo(f"  source    : {m.source_ref}")
             typer.echo(f"  run/hash  : {record.run_id} / {record.params_hash}")
 
 
@@ -239,7 +372,6 @@ def cmd_verify(
         with output.open("w", encoding="utf-8", newline="\n") as f:
             f.write(synced_text.replace("\r\n", "\n"))
 
-        # Re-audit the synced output immediately to report truthful post-sync status
         report, source_text = audit_document(output, record, strict=strict, history_root=history_root)
         if html_out is not None:
             render_audit_html(report, source_text, html_out)
@@ -290,10 +422,10 @@ def cmd_verify(
                 typer.echo(f"  L{f.line} [{f.severity}:{f.code}] {f.message}")
                 if f.matched_historical_run is not None:
                     hm = f.matched_historical_run
+                    params_str = ", ".join(f"{k}={v}" for k, v in hm.params.items())
+                    extra = f" (+{hm.candidate_count - 1} more)" if hm.candidate_count > 1 else ""
                     typer.echo(
-                        f"    -> Historical match: run={hm.run_id} "
-                        f"(alpha={hm.alpha:g}, domain=[{hm.domain[0]:g}, {hm.domain[1]:g}], "
-                        f"n_list={hm.n_list}, hash={hm.params_hash})"
+                        f"    -> Historical match: run={hm.run_id} ({params_str}, hash={hm.params_hash}){extra}"
                     )
         if html_out is not None:
             typer.echo(f"  Audit HTML: {html_out.as_posix()}")
@@ -338,10 +470,26 @@ def cmd_diff(
             }
         )
 
+    run_a_meta: dict[str, Any] = {
+        "run_id": rec_a.run_id,
+        "params_hash": rec_a.params_hash,
+        "params": rec_a.params,
+    }
+    if "alpha" in rec_a.params:
+        run_a_meta["alpha"] = rec_a.params["alpha"]
+
+    run_b_meta: dict[str, Any] = {
+        "run_id": rec_b.run_id,
+        "params_hash": rec_b.params_hash,
+        "params": rec_b.params,
+    }
+    if "alpha" in rec_b.params:
+        run_b_meta["alpha"] = rec_b.params["alpha"]
+
     payload = {
         "ok": True,
-        "run_a": {"run_id": rec_a.run_id, "params_hash": rec_a.params_hash, "alpha": rec_a.params.alpha},
-        "run_b": {"run_id": rec_b.run_id, "params_hash": rec_b.params_hash, "alpha": rec_b.params.alpha},
+        "run_a": run_a_meta,
+        "run_b": run_b_meta,
         "common_metrics": len(diffs),
         "diffs": diffs,
     }
@@ -350,15 +498,12 @@ def cmd_diff(
         _emit_json(payload)
     else:
         typer.echo(
-            f"[expcite] Diff: {rec_a.run_id} (alpha={rec_a.params.alpha:g}, hash={rec_a.params_hash}) "
-            f"-> {rec_b.run_id} (alpha={rec_b.params.alpha:g}, hash={rec_b.params_hash})"
+            f"[expcite] Diff: {rec_a.run_id} (hash={rec_a.params_hash}) "
+            f"-> {rec_b.run_id} (hash={rec_b.params_hash})"
         )
         for item in diffs:
-            if item["metric_id"].endswith(".linf"):
-                r_str = f"{item['ratio_b_over_a']:.3f}x" if item["ratio_b_over_a"] is not None else "n/a"
-                typer.echo(
-                    f"  {item['metric_id']:<38} {item['display_a']} -> {item['display_b']} ({r_str})"
-                )
+            r_str = f"{item['ratio_b_over_a']:.3f}x" if item["ratio_b_over_a"] is not None else "n/a"
+            typer.echo(f"  {item['metric_id']:<38} {item['display_a']} -> {item['display_b']} ({r_str})")
 
 
 if __name__ == "__main__":

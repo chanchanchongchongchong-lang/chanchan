@@ -1,0 +1,35 @@
+{
+  "experiment_name": "rag_eval_benchmark",
+  "params": {
+    "model": "qwen2.5-7b-instruct",
+    "top_k": 5,
+    "reranker": "bge-reranker-v2",
+    "chunk_size": 512
+  },
+  "metrics": {
+    "rag.accuracy": {
+      "value": 0.9134,
+      "label": "Answer Accuracy",
+      "unit": "ratio",
+      "format_spec": ".4f"
+    },
+    "rag.f1": {
+      "value": 0.8926,
+      "label": "Token F1 Score",
+      "unit": "score",
+      "format_spec": ".4f"
+    },
+    "rag.mrr_at_5": {
+      "value": 0.8462,
+      "label": "Retrieval MRR@5",
+      "unit": "score",
+      "format_spec": ".4f"
+    },
+    "rag.p95_latency_ms": {
+      "value": 384.7,
+      "label": "P95 End-to-End Latency",
+      "unit": "ms",
+      "format_spec": ".1f"
+    }
+  }
+}

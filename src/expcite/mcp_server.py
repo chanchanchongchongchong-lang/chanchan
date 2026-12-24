@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
+from expcite.core.ingest import ingest_metrics_file
 from expcite.core.provenance import (
     build_provenance_record,
     load_provenance,
@@ -19,7 +21,6 @@ from expcite.core.provenance import (
 )
 from expcite.core.runge import evaluate_run
 from expcite.render.artifacts import render_audit_html, render_run_artifacts
-from expcite.render.plots import render_runge_figures
 from expcite.schemas import DEFAULT_METHODS, ExperimentConfig, ProvenanceRecord
 from expcite.verify.auditor import audit_document, sync_document
 
@@ -74,6 +75,34 @@ class ExpciteMCPBackend:
         if any(n > MAX_N_VALUE for n in n_list):
             raise ValueError(f"n_list contains order > MCP hard limit ({MAX_N_VALUE}): {n_list}")
 
+    def expcite_ingest(
+        self,
+        input_path: str,
+        params: dict[str, Any] | None = None,
+        experiment_name: str | None = None,
+        out_dir: str = "runs",
+    ) -> dict:
+        """Ingest a flat JSON or CSV metrics file inside workspace_root into provenance.json."""
+        self._require_writable("expcite_ingest")
+        src = self.resolve_in_workspace(input_path)
+        out_root = self.resolve_in_workspace(out_dir)
+        record, prov_path = ingest_metrics_file(
+            src,
+            params=params,
+            experiment_name=experiment_name,
+            out_dir=out_root,
+            render_artifacts=True,
+        )
+        return {
+            "ok": True,
+            "experiment_name": record.experiment_name,
+            "run_id": record.run_id,
+            "params_hash": record.params_hash,
+            "provenance_path": prov_path.relative_to(self.workspace_root).as_posix(),
+            "report_html": (prov_path.parent / "report.html").relative_to(self.workspace_root).as_posix(),
+            "metric_count": len(record.metrics),
+        }
+
     def expcite_run(
         self,
         alpha: float = 25.0,
@@ -81,7 +110,7 @@ class ExpciteMCPBackend:
         eval_points: int = 2001,
         out_dir: str = "runs",
     ) -> dict:
-        """Run the generalized Runge benchmark and return provenance summary."""
+        """Run the built-in generalized Runge benchmark and return provenance summary."""
         self._require_writable("expcite_run")
         nodes = n_list if n_list is not None else [8, 12, 16, 20]
         self._validate_run_limits(nodes, eval_points)
@@ -100,14 +129,21 @@ class ExpciteMCPBackend:
         run_dir = out_root / record.run_id
         run_dir.mkdir(parents=True, exist_ok=True)
 
-        fig_paths = render_runge_figures(config=config, curves=curves, run_dir=run_dir)
-        for key, path in fig_paths.items():
-            register_artifact(record, key, path, run_dir)
+        fig_png_path: Path | None = None
+        try:
+            from expcite.render.plots import render_runge_figures
+
+            fig_paths = render_runge_figures(config=config, curves=curves, run_dir=run_dir)
+            for key, path in fig_paths.items():
+                register_artifact(record, key, path, run_dir)
+            fig_png_path = fig_paths["figure_convergence_png"]
+        except ImportError:
+            fig_png_path = None
 
         artifact_paths = render_run_artifacts(
             record=record,
             run_dir=run_dir,
-            figure_png_path=fig_paths["figure_convergence_png"],
+            figure_png_path=fig_png_path,
         )
         for key, path in artifact_paths.items():
             register_artifact(record, key, path, run_dir)
@@ -209,13 +245,28 @@ def create_mcp_server(workspace_root: Path | None = None, read_only: bool = Fals
     mcp = FastMCP("expcite")
 
     @mcp.tool
+    def expcite_ingest(
+        input_path: str,
+        params: dict[str, Any] | None = None,
+        experiment_name: str | None = None,
+        out_dir: str = "runs",
+    ) -> dict:
+        """Ingest a flat JSON or CSV metrics file into provenance.json + offline HTML."""
+        return backend.expcite_ingest(
+            input_path=input_path,
+            params=params,
+            experiment_name=experiment_name,
+            out_dir=out_dir,
+        )
+
+    @mcp.tool
     def expcite_run(
         alpha: float = 25.0,
         n_list: list[int] | None = None,
         eval_points: int = 2001,
         out_dir: str = "runs",
     ) -> dict:
-        """Run the generalized Runge benchmark and return provenance summary."""
+        """Run the built-in generalized Runge benchmark and return provenance summary."""
         return backend.expcite_run(alpha=alpha, n_list=n_list, eval_points=eval_points, out_dir=out_dir)
 
     @mcp.tool
@@ -269,7 +320,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--read-only",
         action="store_true",
-        help="Disable mutating tools (expcite_run, expcite_sync, and verify html_out).",
+        help="Disable mutating tools (expcite_ingest, expcite_run, expcite_sync, and verify html_out).",
     )
     return parser.parse_args(argv)
 

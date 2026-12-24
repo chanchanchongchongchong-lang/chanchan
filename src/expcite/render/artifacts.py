@@ -53,9 +53,12 @@ def _write_utf8_lf(path: Path, text: str) -> None:
         f.write(text.replace("\r\n", "\n"))
 
 
-def _build_template_context(record: ProvenanceRecord) -> dict:
-    n_list = record.params.n_list
-    methods = record.params.methods
+def _build_runge_template_context(record: ProvenanceRecord) -> dict:
+    params = record.params
+    n_list = params["n_list"]
+    methods = params["methods"]
+    alpha = float(params["alpha"])
+    domain = params["domain"]
 
     table_rows: list[dict] = []
     metrics_ordered: list[MetricRecord] = []
@@ -89,17 +92,16 @@ def _build_template_context(record: ProvenanceRecord) -> dict:
         key = f"runge.n{n}.{method}.{norm}"
         if key in record.metrics:
             return record.metrics[key]
-        # Graceful fallback if user ran a subset of methods
-        for k, v in record.metrics.items():
+        for _, v in record.metrics.items():
             if v.n == n and v.norm == ("L_inf" if norm == "linf" else "L_2"):
                 return v
         return next(iter(record.metrics.values()))
 
     return {
         "record": record,
-        "alpha_str": f"{record.params.alpha:g}",
-        "domain_a": f"{record.params.domain[0]:g}",
-        "domain_b": f"{record.params.domain[1]:g}",
+        "alpha_str": f"{alpha:g}",
+        "domain_a": f"{float(domain[0]):g}",
+        "domain_b": f"{float(domain[1]):g}",
         "n_min": n_min,
         "n_mid": n_mid,
         "n_max": n_max,
@@ -119,12 +121,13 @@ def _build_template_context(record: ProvenanceRecord) -> dict:
 def render_run_artifacts(
     record: ProvenanceRecord,
     run_dir: Path,
-    figure_png_path: Path,
+    figure_png_path: Path | None = None,
 ) -> dict[str, Path]:
-    """Render LaTeX table/macros, Markdown/LaTeX drafts, and standalone interactive report.html."""
+    """Render LaTeX table/macros, Markdown/LaTeX drafts, and standalone interactive report.html for Runge."""
     std_env = _make_standard_env()
     tex_env = _make_latex_env()
-    ctx = _build_template_context(record)
+    html_env = _make_html_env()
+    ctx = _build_runge_template_context(record)
 
     macros_text = tex_env.get_template("metrics_macros.tex.j2").render(**ctx)
     table_text = tex_env.get_template("table_errors.tex.j2").render(**ctx)
@@ -142,9 +145,11 @@ def render_run_artifacts(
     _write_utf8_lf(draft_md_path, draft_md_text)
     _write_utf8_lf(draft_tex_path, draft_tex_text)
 
-    # Embed PNG as base64 + structured data serialized via Jinja2 `| tojson` (XSS-safe)
-    png_b64 = base64.b64encode(figure_png_path.read_bytes()).decode("ascii")
-    html_env = _make_html_env()
+    png_b64 = (
+        base64.b64encode(figure_png_path.read_bytes()).decode("ascii")
+        if (figure_png_path is not None and figure_png_path.exists())
+        else ""
+    )
 
     html_text = html_env.get_template("report.html.j2").render(
         **ctx,
@@ -160,6 +165,44 @@ def render_run_artifacts(
         "latex_table": table_path,
         "draft_markdown": draft_md_path,
         "draft_latex": draft_tex_path,
+        "html_report": html_path,
+    }
+
+
+def render_generic_artifacts(
+    record: ProvenanceRecord,
+    run_dir: Path,
+) -> dict[str, Path]:
+    """Render universal LaTeX macros/table and standalone interactive report.html for any experiment."""
+    tex_env = _make_latex_env()
+    html_env = _make_html_env()
+    metrics_ordered = list(record.metrics.values())
+    ctx = {
+        "record": record,
+        "metrics_ordered": metrics_ordered,
+    }
+
+    macros_text = tex_env.get_template("metrics_macros.tex.j2").render(**ctx)
+    table_text = tex_env.get_template("table_generic.tex.j2").render(**ctx)
+
+    macros_path = run_dir / "metrics_macros.tex"
+    table_path = run_dir / "table_metrics.tex"
+    html_path = run_dir / "report.html"
+
+    _write_utf8_lf(macros_path, macros_text)
+    _write_utf8_lf(table_path, table_text)
+
+    html_text = html_env.get_template("generic_report.html.j2").render(
+        **ctx,
+        provenance_data=record.model_dump(mode="json"),
+        latex_table_text=table_text,
+        latex_macros_text=macros_text,
+    )
+    _write_utf8_lf(html_path, html_text)
+
+    return {
+        "latex_macros": macros_path,
+        "latex_table": table_path,
         "html_report": html_path,
     }
 

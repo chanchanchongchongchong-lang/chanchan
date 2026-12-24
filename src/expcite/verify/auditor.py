@@ -1,4 +1,4 @@
-"""Deterministic manuscript auditor with Half-ULP matching, masking, and safe --sync."""
+"""Deterministic manuscript auditor with Half-ULP matching, masking, history reverse-lookup, and safe --sync."""
 
 from __future__ import annotations
 
@@ -8,8 +8,12 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from expcite.schemas import HistoricalMatch, MetricRecord, ProvenanceRecord, VerifyFinding, VerifyReport
+
+MAX_HISTORY_SCAN = 50
+ZERO_COLLAPSE_EPS = Decimal("1e-12")
 
 # Header metadata patterns
 MD_META_RE = re.compile(r"<!--\s*@expcite-meta:\s*(\{.*?\})\s*-->")
@@ -23,6 +27,7 @@ MD_ANCHOR_RE = re.compile(
 TEX_ANCHOR_RE = re.compile(
     r"\\expcite\{(?P<id>[A-Za-z0-9_.-]+)\}\{(?P<val>(?:[^{}]|\{[^{}]*\})+)\}"
 )
+TEX_MACRO_VAL_RE = re.compile(r"\\expciteval\{(?P<id>[A-Za-z0-9_.-]+)\}")
 
 # Scientific notation normalization regex (LaTeX \times / \cdot / Unicode ×)
 LATEX_SCI_RE = re.compile(
@@ -37,6 +42,11 @@ COMMON_MASK_PATTERNS = [
     re.compile(r"\\expcitedef\{[^{}]*\}\{(?:[^{}]|\{[^{}]*\})+\}"),
     re.compile(r"\\expciteval\{[^{}]*\}"),
     re.compile(r"\\(?:label|ref|eqref|cite|texttt|usepackage|documentclass)\{[^{}]*\}"),
+]
+# TeX constructs that can contain literal `%` characters (must be masked BEFORE TEX_COMMENT_RE)
+TEX_PRE_COMMENT_PATTERNS = [
+    re.compile(r"\\verb\*?([^A-Za-z\s])[^\n]*?\1"),
+    re.compile(r"\\url\{[^{}]*\}"),
 ]
 # LaTeX line comments: even number of preceding backslashes (including 0) starts a comment;
 # odd number (e.g. `\%` or `\\\%`) is an escaped literal percent sign.
@@ -58,7 +68,7 @@ UNANCHORED_NUM_RE = re.compile(
 
 # Context patterns immediately preceding a number that indicate a parameter/config/formula rather than a metric
 CONFIG_PREFIX_RE = re.compile(
-    r"(?:\\?alpha|n|M|domain|eval_points|Table|Fig\.?|Figure|Section|Eq\.?|Equation|v)\s*(?:=|:|\s)\s*\$?\s*$",
+    r"(?:\\?alpha|n|M|domain|eval_points|top_k|lr|temperature|Table|Fig\.?|Figure|Section|Eq\.?|Equation|v)\s*(?:=|:|\s)\s*\$?\s*$",
     re.IGNORECASE,
 )
 FORMULA_CONTEXT_RE = re.compile(r"1\s*/\s*\(\s*1\s*\+\s*[^)]*$")
@@ -100,8 +110,9 @@ def check_half_ulp(reported_text: str, raw_value: float) -> tuple[bool, float, f
 
     Returns (passed, abs_diff, tolerance). Never converts reported_text through float first
     so significant trailing zeros (e.g. '0.0370') retain their exact precision.
+    Rejects sign flips and silent zero-collapse (non-zero raw_value > 1e-12 reported as 0).
     """
-    if not isinstance(raw_value, (int, float)) or not math.isfinite(raw_value):
+    if not isinstance(raw_value, (int, float)) or isinstance(raw_value, bool) or not math.isfinite(raw_value):
         raise ValueError(f"Non-finite raw_value '{raw_value}'")
 
     norm_str = normalize_numeric_string(reported_text)
@@ -129,25 +140,45 @@ def check_half_ulp(reported_text: str, raw_value: float) -> tuple[bool, float, f
     guard = min(Decimal("1e-12") * abs(d_true), half_ulp * Decimal("1e-3"))
     tolerance = half_ulp + guard
     abs_diff = abs(d_true - d_rep)
+
+    # Reject sign flips
+    if (d_rep > 0 and d_true < 0) or (d_rep < 0 and d_true > 0):
+        return False, float(abs_diff), float(tolerance)
+
+    # Reject silent zero-collapse of meaningful non-zero values (e.g. 0.49 -> "0", -0.049 -> "0.0")
+    if d_rep == 0 and abs(d_true) > ZERO_COLLAPSE_EPS:
+        return False, float(abs_diff), float(tolerance)
+
     return (abs_diff <= tolerance), float(abs_diff), float(tolerance)
 
 
-def _extract_header_meta(text: str) -> tuple[dict | None, int | None, re.Match | None, str | None]:
+def _extract_header_meta(
+    text: str,
+) -> tuple[dict | None, int | None, re.Match | None, str | None, str | None]:
+    """Return (parsed_dict, line_no, match, kind, error_msg)."""
     m_md = MD_META_RE.search(text)
     if m_md:
+        line_no = _offset_to_line(text, m_md.start())
         try:
-            return json.loads(m_md.group(1)), _offset_to_line(text, m_md.start()), m_md, "md"
-        except json.JSONDecodeError:
-            return None, _offset_to_line(text, m_md.start()), m_md, "md"
+            parsed = json.loads(m_md.group(1))
+            if not isinstance(parsed, dict):
+                return None, line_no, m_md, "md", "Header @expcite-meta must be a JSON object."
+            return parsed, line_no, m_md, "md", None
+        except json.JSONDecodeError as exc:
+            return None, line_no, m_md, "md", f"Malformed @expcite-meta JSON: {exc.msg}"
 
     m_tex = TEX_META_RE.search(text)
     if m_tex:
+        line_no = _offset_to_line(text, m_tex.start())
         try:
-            return json.loads(m_tex.group(1)), _offset_to_line(text, m_tex.start()), m_tex, "tex"
-        except json.JSONDecodeError:
-            return None, _offset_to_line(text, m_tex.start()), m_tex, "tex"
+            parsed = json.loads(m_tex.group(1))
+            if not isinstance(parsed, dict):
+                return None, line_no, m_tex, "tex", "Header @expcite-meta must be a JSON object."
+            return parsed, line_no, m_tex, "tex", None
+        except json.JSONDecodeError as exc:
+            return None, line_no, m_tex, "tex", f"Malformed @expcite-meta JSON: {exc.msg}"
 
-    return None, None, None, None
+    return None, None, None, None, None
 
 
 def _extract_anchors(text: str) -> list[AnchorMatch]:
@@ -188,6 +219,22 @@ def _mask_span_preserve_newlines(chars: list[str], start: int, end: int) -> None
             chars[i] = " "
 
 
+def _mask_comments_and_code(text: str, is_tex: bool) -> str:
+    """Mask comments, code blocks, \\url, and \\verb (preserving newlines) for macro/text checks."""
+    chars = list(text)
+    for pat in COMMON_MASK_PATTERNS[:3]:  # fenced code, inline code, HTML comments
+        for m in pat.finditer(text):
+            _mask_span_preserve_newlines(chars, m.start(), m.end())
+    if is_tex:
+        for pat in TEX_PRE_COMMENT_PATTERNS:
+            for m in pat.finditer("".join(chars)):
+                _mask_span_preserve_newlines(chars, m.start(), m.end())
+        pre_comment_text = "".join(chars)
+        for m in TEX_COMMENT_RE.finditer(pre_comment_text):
+            _mask_span_preserve_newlines(chars, m.start(1), m.end(1))
+    return "".join(chars)
+
+
 def _build_masked_text(text: str, anchors: list[AnchorMatch], is_tex: bool = False) -> str:
     chars = list(text)
     # 1. Mask all recognized anchored regions first
@@ -197,38 +244,77 @@ def _build_masked_text(text: str, anchors: list[AnchorMatch], is_tex: bool = Fal
     for pat in COMMON_MASK_PATTERNS:
         for m in pat.finditer(text):
             _mask_span_preserve_newlines(chars, m.start(), m.end())
-    # 3. Mask LaTeX `%` line comments ONLY for TeX files (avoid swallowing `50% ...` in Markdown)
+    # 3. For TeX files: mask \verb and \url BEFORE % comments so literal % inside them does not swallow the line
     if is_tex:
-        for m in TEX_COMMENT_RE.finditer(text):
+        for pat in TEX_PRE_COMMENT_PATTERNS:
+            for m in pat.finditer("".join(chars)):
+                _mask_span_preserve_newlines(chars, m.start(), m.end())
+        pre_comment_text = "".join(chars)
+        for m in TEX_COMMENT_RE.finditer(pre_comment_text):
             _mask_span_preserve_newlines(chars, m.start(1), m.end(1))
     return "".join(chars)
 
 
+def _collect_param_number_strings(obj: Any, out: set[str]) -> None:
+    """Recursively collect numeric parameter string representations to avoid false unanchored warnings."""
+    if isinstance(obj, bool) or obj is None:
+        return
+    if isinstance(obj, int):
+        out.add(str(obj))
+    elif isinstance(obj, float) and math.isfinite(obj):
+        out.add(str(obj))
+        out.add(f"{obj:g}")
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_param_number_strings(item, out)
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _collect_param_number_strings(v, out)
+
+
 def _is_excluded_unanchored(masked_text: str, match: re.Match, config_values: set[str]) -> bool:
     token = match.group(0).strip()
-    # Ignore domain endpoints or exact experiment config floats (e.g. -1.0, 1.0, 25.0)
     if token in config_values:
         return True
 
-    # Inspect preceding context on the same line
     line_start = masked_text.rfind("\n", 0, match.start()) + 1
     prefix = masked_text[line_start : match.start()]
     if CONFIG_PREFIX_RE.search(prefix):
         return True
     if FORMULA_CONTEXT_RE.search(prefix):
         return True
-    # Inside interval notation like [-1.0, 1.0]
     if "[" in prefix[-10:] and "]" in masked_text[match.end() : match.end() + 10]:
         return True
     return False
 
 
-def _load_historical_records(history_root: Path, exclude_run_id: str) -> list[ProvenanceRecord]:
-    """Load sibling runs/*/provenance.json records sorted newest-first for reverse lookup."""
+def _load_historical_records(
+    history_root: Path,
+    exclude_run_id: str,
+    max_scan: int = MAX_HISTORY_SCAN,
+) -> list[ProvenanceRecord]:
+    """Load up to max_scan newest sibling runs/*/provenance.json safely within history_root."""
     if not history_root.exists() or not history_root.is_dir():
         return []
-    records: list[ProvenanceRecord] = []
+
+    resolved_root = history_root.resolve()
+    candidates: list[Path] = []
     for prov_file in history_root.glob("*/provenance.json"):
+        try:
+            resolved_file = prov_file.resolve()
+        except OSError:
+            continue
+        # Prevent symlink escape outside history_root
+        if not resolved_file.is_relative_to(resolved_root):
+            continue
+        candidates.append(resolved_file)
+
+    # Sort newest-first by run folder name (ISO UTC prefix) before reading, capped at max_scan
+    candidates.sort(key=lambda p: p.parent.name, reverse=True)
+    candidates = candidates[:max_scan]
+
+    records: list[ProvenanceRecord] = []
+    for prov_file in candidates:
         try:
             data = json.loads(prov_file.read_text(encoding="utf-8"))
             rec = ProvenanceRecord.model_validate(data)
@@ -241,12 +327,20 @@ def _load_historical_records(history_root: Path, exclude_run_id: str) -> list[Pr
     return records
 
 
+def _format_params_brief(params: dict[str, Any]) -> str:
+    if not params:
+        return "params={}"
+    parts = [f"{k}={v}" for k, v in params.items()]
+    return ", ".join(parts)
+
+
 def _find_historical_match(
     reported_text: str,
     metric_id: str,
     historical_records: list[ProvenanceRecord],
 ) -> HistoricalMatch | None:
-    """Return the newest historical run whose metric matches reported_text within Half-ULP."""
+    """Return the newest historical run whose metric matches reported_text, with total collision count."""
+    matches: list[tuple[ProvenanceRecord, MetricRecord]] = []
     for hist in historical_records:
         hist_metric = hist.metrics.get(metric_id)
         if hist_metric is None:
@@ -256,17 +350,21 @@ def _find_historical_match(
         except ValueError:
             continue
         if ok:
-            return HistoricalMatch(
-                run_id=hist.run_id,
-                params_hash=hist.params_hash,
-                alpha=hist.params.alpha,
-                domain=hist.params.domain,
-                n_list=list(hist.params.n_list),
-                eval_points=hist.params.eval_points,
-                created_at_utc=hist.created_at_utc,
-                display_value=hist_metric.display_value,
-            )
-    return None
+            matches.append((hist, hist_metric))
+
+    if not matches:
+        return None
+
+    newest, newest_metric = matches[0]
+    return HistoricalMatch(
+        run_id=newest.run_id,
+        params_hash=newest.params_hash,
+        params=dict(newest.params),
+        created_at_utc=newest.created_at_utc,
+        display_value=newest_metric.display_value,
+        matched_raw_value=newest_metric.raw_value,
+        candidate_count=len(matches),
+    )
 
 
 def audit_document(
@@ -277,10 +375,22 @@ def audit_document(
 ) -> tuple[VerifyReport, str]:
     """Audit a Markdown or LaTeX manuscript against a ProvenanceRecord."""
     text = document_path.read_text(encoding="utf-8")
+    is_tex = document_path.suffix.lower() in TEX_SUFFIXES
     findings: list[VerifyFinding] = []
     historical_records: list[ProvenanceRecord] | None = None
 
-    meta, meta_line, _, _ = _extract_header_meta(text)
+    meta, meta_line, meta_match, _, meta_err = _extract_header_meta(text)
+    if meta_err is not None:
+        findings.append(
+            VerifyFinding(
+                code="INVALID_META",
+                severity="ERROR",
+                line=meta_line or 1,
+                reported_text=meta_match.group(1) if meta_match else None,
+                message=f"{meta_err} Fix or remove the corrupted @expcite-meta header.",
+            )
+        )
+
     doc_params_hash = meta.get("params_hash") if isinstance(meta, dict) else None
 
     if doc_params_hash is not None and doc_params_hash != record.params_hash:
@@ -358,11 +468,14 @@ def audit_document(
                 f"true {metric.raw_value:.6e} (|diff|={abs_diff:.3e} > Half-ULP tol {tol:.3e})."
             )
             if hist_match is not None:
+                extra = (
+                    f" (+{hist_match.candidate_count - 1} other matching historical run(s))"
+                    if hist_match.candidate_count > 1
+                    else ""
+                )
                 msg += (
                     f" Matches historical run '{hist_match.run_id}' "
-                    f"(alpha={hist_match.alpha:g}, domain=[{hist_match.domain[0]:g}, {hist_match.domain[1]:g}], "
-                    f"n_list={hist_match.n_list}, eval_points={hist_match.eval_points}, "
-                    f"hash={hist_match.params_hash})."
+                    f"({_format_params_brief(hist_match.params)}, hash={hist_match.params_hash}){extra}."
                 )
 
             findings.append(
@@ -381,18 +494,27 @@ def audit_document(
                 )
             )
 
+    # Verify \expciteval{id} macro references outside comments/code so dangling IDs cannot slip through
+    macro_scan_text = _mask_comments_and_code(text, is_tex=is_tex)
+    for m_val in TEX_MACRO_VAL_RE.finditer(macro_scan_text):
+        mid = m_val.group("id")
+        if mid not in record.metrics:
+            findings.append(
+                VerifyFinding(
+                    code="UNKNOWN_METRIC_ID",
+                    severity="ERROR",
+                    line=_offset_to_line(text, m_val.start()),
+                    metric_id=mid,
+                    reported_text=m_val.group(0),
+                    message=f"Macro reference '\\expciteval{{{mid}}}' does not exist in provenance run '{record.run_id}'.",
+                )
+            )
+
     # Scan masked text for unanchored metric-like numbers
-    is_tex = document_path.suffix.lower() in TEX_SUFFIXES
     masked = _build_masked_text(text, anchors, is_tex=is_tex)
-    config_vals = {
-        str(record.params.alpha),
-        f"{record.params.alpha:g}",
-        str(record.params.domain[0]),
-        str(record.params.domain[1]),
-        f"{record.params.domain[0]:g}",
-        f"{record.params.domain[1]:g}",
-        str(record.params.eval_points),
-    }
+    config_vals: set[str] = set()
+    _collect_param_number_strings(record.params, config_vals)
+
     for m in UNANCHORED_NUM_RE.finditer(masked):
         if _is_excluded_unanchored(masked, m, config_vals):
             continue
@@ -417,7 +539,6 @@ def audit_document(
     passed = (error_count == 0) and (not strict or warning_count == 0)
     exit_code = 0 if passed else 1
 
-    # Store clean POSIX path (prefer relative path to avoid leaking host drive letters)
     try:
         doc_display = document_path.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
@@ -473,7 +594,6 @@ def sync_document(
             skipped_unknown.append(anc.metric_id)
             continue
 
-        # Preserve legitimate Half-ULP rounded values (e.g. 0.037)
         try:
             ok, _, _ = check_half_ulp(anc.reported_text, metric.raw_value)
         except ValueError:
@@ -484,20 +604,18 @@ def sync_document(
             replacements.append((anc.val_start, anc.val_end, new_val))
             updated_count += 1
 
-    # Also update header metadata (run_id & params_hash) if present
-    meta, _, meta_match, meta_kind = _extract_header_meta(text)
-    if meta_match is not None:
+    meta, _, meta_match, meta_kind, meta_err = _extract_header_meta(text)
+    if meta_match is not None and meta_err is None:
         new_meta = dict(meta) if isinstance(meta, dict) else {}
         new_meta["run_id"] = record.run_id
         new_meta["params_hash"] = record.params_hash
-        meta_json = json.dumps(new_meta, ensure_ascii=False)
+        meta_json = json.dumps(new_meta, ensure_ascii=False, allow_nan=False)
         if meta_kind == "md":
             new_header = f"<!-- @expcite-meta: {meta_json} -->"
         else:
             new_header = f"% @expcite-meta: {meta_json}"
         replacements.append((meta_match.start(), meta_match.end(), new_header))
 
-    # Apply replacements from back to front so earlier offsets remain valid
     replacements.sort(key=lambda r: r[0], reverse=True)
     synced = text
     for start, end, new_str in replacements:

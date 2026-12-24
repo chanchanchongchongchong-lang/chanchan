@@ -257,8 +257,9 @@ def test_historical_reverse_lookup_on_value_mismatch(tmp_path: Path) -> None:
     )
     assert stale_finding.matched_historical_run is not None
     assert stale_finding.matched_historical_run.run_id == "20261223T100000Z_4c8c6f"
-    assert stale_finding.matched_historical_run.alpha == 10.0
+    assert stale_finding.matched_historical_run.params["alpha"] == 10.0
     assert stale_finding.matched_historical_run.params_hash == old_rec.params_hash
+    assert stale_finding.matched_historical_run.candidate_count == 1
     assert "20261223T100000Z_4c8c6f" in stale_finding.message
 
     html_out = tmp_path / "audit.html"

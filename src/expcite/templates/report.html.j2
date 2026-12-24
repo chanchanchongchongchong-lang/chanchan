@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <title>expcite Provenance Report — {{ record.run_id }}</title>
   <style>
     :root {
@@ -303,10 +304,14 @@
     <section>
       <div class="card">
         <h2>1. Visualization: Runge Interpolation &amp; Convergence</h2>
+        {% if figure_png_b64 %}
         <p class="hint">Generated offline with Matplotlib + SciencePlots (<code>no-latex</code>, embedded Base64 PNG).</p>
         <div class="figure-wrap">
           <img src="data:image/png;base64,{{ figure_png_b64 }}" alt="Generalized Runge interpolation and error convergence" />
         </div>
+        {% else %}
+        <p class="hint">Figure skipped (optional <code>expcite[plot]</code> extra not installed). All numerical metrics and provenance remain intact.</p>
+        {% endif %}
       </div>
 
       <div class="card">
@@ -440,11 +445,33 @@
       copyString(PROV.reproduce_cmd, "Reproduce command copied!");
     }
 
-    function escapeHtml(s) {
-      return String(s)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+    function appendField(parent, labelText, lines, isBig, subCaption) {
+      const field = document.createElement("div");
+      field.className = "field";
+
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = labelText;
+      field.appendChild(label);
+
+      const val = document.createElement("div");
+      val.className = isBig ? "field-val big" : "field-val";
+      lines.forEach((line, idx) => {
+        if (idx > 0) val.appendChild(document.createElement("br"));
+        val.appendChild(document.createTextNode(String(line)));
+      });
+      field.appendChild(val);
+
+      if (subCaption) {
+        const cap = document.createElement("div");
+        cap.style.fontSize = "12.5px";
+        cap.style.color = "#475569";
+        cap.style.marginTop = "4px";
+        cap.textContent = subCaption;
+        field.appendChild(cap);
+      }
+
+      parent.appendChild(field);
     }
 
     function renderDrawer(metricId) {
@@ -458,42 +485,54 @@
       const latexMacro = `\\expciteval{${m.metric_id}}`;
       const mdAnchor = `${m.display_value}<!--@expcite:${m.metric_id}-->`;
 
-      document.getElementById("drawer-body").innerHTML = `
-        <div class="field">
-          <div class="field-label">Display Value &amp; Label</div>
-          <div class="field-val big">${escapeHtml(m.display_value)}</div>
-          <div style="font-size:12.5px; color:#475569; margin-top:4px;">${escapeHtml(m.label)}</div>
-        </div>
-        <div class="field">
-          <div class="field-label">Metric ID</div>
-          <div class="field-val">${escapeHtml(m.metric_id)}</div>
-        </div>
-        <div class="field">
-          <div class="field-label">Full-Precision Raw Float</div>
-          <div class="field-val">${escapeHtml(String(m.raw_value))}</div>
-        </div>
-        <div class="field">
-          <div class="field-label">Formula Definition</div>
-          <div class="field-val">${escapeHtml(m.formula_desc)}</div>
-        </div>
-        <div class="field">
-          <div class="field-label">Experiment Snapshot</div>
-          <div class="field-val">run_id=${escapeHtml(PROV.run_id)}<br/>params_hash=${escapeHtml(PROV.params_hash)}<br/>alpha=${escapeHtml(PROV.params.alpha)}, domain=[${escapeHtml(PROV.params.domain.join(", "))}], M=${escapeHtml(PROV.params.eval_points)}</div>
-        </div>
-        <div class="field">
-          <div class="field-label">Source &amp; Environment</div>
-          <div class="field-val">source=${escapeHtml(m.source_ref)}<br/>python=${escapeHtml(PROV.environment.python)}, numpy=${escapeHtml(PROV.environment.numpy)}, scipy=${escapeHtml(PROV.environment.scipy)}<br/>solver_sha256=${escapeHtml(PROV.environment.solver_file_sha256.slice(0, 16))}...</div>
-        </div>
-        <div class="drawer-actions">
-          <button class="btn" id="btn-copy-macro">Copy \\expciteval</button>
-          <button class="btn" id="btn-copy-md">Copy MD Anchor</button>
-          <button class="btn btn-primary" id="btn-copy-cmd">Copy Reproduce</button>
-        </div>
-      `;
+      const body = document.getElementById("drawer-body");
+      body.replaceChildren();
 
-      document.getElementById("btn-copy-macro").onclick = () => copyString(latexMacro, "LaTeX macro copied!");
-      document.getElementById("btn-copy-md").onclick = () => copyString(mdAnchor, "Markdown anchor copied!");
-      document.getElementById("btn-copy-cmd").onclick = () => copyReproduce();
+      appendField(body, "Display Value & Label", [m.display_value], true, m.label);
+      appendField(body, "Metric ID", [m.metric_id], false);
+      appendField(body, "Full-Precision Raw Float", [String(m.raw_value)], false);
+      if (m.formula_desc) {
+        appendField(body, "Formula Definition", [m.formula_desc], false);
+      }
+
+      const paramLines = [
+        `run_id=${PROV.run_id}`,
+        `params_hash=${PROV.params_hash}`,
+      ];
+      Object.entries(PROV.params || {}).forEach(([k, v]) => {
+        paramLines.push(`${k}=${Array.isArray(v) ? "[" + v.join(", ") + "]" : String(v)}`);
+      });
+      appendField(body, "Experiment Snapshot", paramLines, false);
+
+      const envLines = [];
+      if (m.source_ref) envLines.push(`source=${m.source_ref}`);
+      const env = PROV.environment || {};
+      envLines.push(`python=${env.python || "n/a"}, numpy=${env.numpy || "n/a"}, scipy=${env.scipy || "n/a"}`);
+      if (env.solver_file_sha256) {
+        envLines.push(`solver_sha256=${String(env.solver_file_sha256).slice(0, 16)}...`);
+      }
+      appendField(body, "Source & Environment", envLines, false);
+
+      const actions = document.createElement("div");
+      actions.className = "drawer-actions";
+
+      const btnMacro = document.createElement("button");
+      btnMacro.className = "btn";
+      btnMacro.textContent = "Copy \\expciteval";
+      btnMacro.onclick = () => copyString(latexMacro, "LaTeX macro copied!");
+
+      const btnMd = document.createElement("button");
+      btnMd.className = "btn";
+      btnMd.textContent = "Copy MD Anchor";
+      btnMd.onclick = () => copyString(mdAnchor, "Markdown anchor copied!");
+
+      const btnCmd = document.createElement("button");
+      btnCmd.className = "btn btn-primary";
+      btnCmd.textContent = "Copy Reproduce";
+      btnCmd.onclick = () => copyReproduce();
+
+      actions.append(btnMacro, btnMd, btnCmd);
+      body.appendChild(actions);
     }
 
     document.querySelectorAll(".cite-val").forEach((el) => {

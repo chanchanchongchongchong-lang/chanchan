@@ -1,0 +1,5 @@
+metric_id,value,label,unit,format_spec
+rag.accuracy,0.9134,Answer Accuracy,ratio,.4f
+rag.f1,0.8926,Token F1 Score,score,.4f
+rag.mrr_at_5,0.8462,Retrieval MRR@5,score,.4f
+rag.p95_latency_ms,384.7,P95 End-to-End Latency,ms,.1f

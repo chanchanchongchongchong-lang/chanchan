@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <title>expcite Audit Report — {{ report.document_path }}</title>
   <style>
     :root {
@@ -214,13 +215,15 @@
               <div>{{ f.message }}</div>
               {% if f.matched_historical_run %}
               <div class="hist-box">
-                <div class="hist-title">Historical Experiment Match</div>
+                <div class="hist-title">
+                  Historical Experiment Match
+                  {% if f.matched_historical_run.candidate_count > 1 %}
+                  (+{{ f.matched_historical_run.candidate_count - 1 }} other matching run(s))
+                  {% endif %}
+                </div>
                 Originated from run <code>{{ f.matched_historical_run.run_id }}</code>
-                (<code>hash={{ f.matched_historical_run.params_hash }}</code>,
-                <code>alpha={{ f.matched_historical_run.alpha }}</code>,
-                <code>domain=[{{ f.matched_historical_run.domain[0] }}, {{ f.matched_historical_run.domain[1] }}]</code>,
-                <code>n_list={{ f.matched_historical_run.n_list }}</code>,
-                <code>eval_points={{ f.matched_historical_run.eval_points }}</code>).
+                (<code>hash={{ f.matched_historical_run.params_hash }}</code>{% for k, v in f.matched_historical_run.params.items() %},
+                <code>{{ k }}={{ v }}</code>{% endfor %}).
               </div>
               {% endif %}
             </td>

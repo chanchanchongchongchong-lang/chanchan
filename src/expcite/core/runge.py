@@ -85,7 +85,10 @@ def _interpolate_method(
 
 def evaluate_run(config: ExperimentConfig) -> tuple[dict[str, MetricRecord], CurveData]:
     """Run all configured interpolation methods and return traceable metrics + curve data."""
-    source_line = inspect.getsourcelines(evaluate_run)[1]
+    try:
+        source_line = inspect.getsourcelines(evaluate_run)[1]
+    except OSError:
+        source_line = evaluate_run.__code__.co_firstlineno
     source_ref = f"{SOLVER_REL_POSIX_PATH}:evaluate_run:{source_line}"
 
     a, b = config.domain

@@ -8,9 +8,11 @@ on:
 
 jobs:
   test-cold-install:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.12"]
 
     steps:
@@ -22,7 +24,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Cold wheel install (non-editable) + dev test runner
+      - name: Cold wheel install (core without heavy plot deps) + pytest
         run: |
           python -m pip install --upgrade pip
           pip install .
@@ -31,21 +33,30 @@ jobs:
       - name: Run full pytest suite
         run: pytest -q
 
-      - name: End-to-end CLI smoke test (run, inspect, verify, sync, diff)
+      - name: End-to-end CLI smoke test (ingest, demo runge, inspect, verify, sync, diff)
+        shell: bash
         run: |
-          expcite run --alpha 25.0 --nodes 8,12,16,20 --out-dir /tmp/expcite_runs --json
-          expcite inspect runge.n16.lagrange_chebyshev.linf --run /tmp/expcite_runs/latest --json
+          TMP_RUNS="${RUNNER_TEMP}/expcite_runs"
+          mkdir -p "$TMP_RUNS"
+
+          # 1. Universal ingest (AI/RAG JSON + historical reverse-lookup)
+          expcite ingest examples/ai_eval/rag_v1_metrics.json --out-dir "$TMP_RUNS/rag" --json
+          expcite ingest examples/ai_eval/rag_v2_metrics.json --out-dir "$TMP_RUNS/rag" --json
           set +e
-          expcite verify examples/tampered_draft.md \
-            --against /tmp/expcite_runs/latest/provenance.json \
-            --html-out /tmp/expcite_runs/audit.html \
+          expcite verify examples/ai_eval/rag_eval_draft.md \
+            --against "$TMP_RUNS/rag/latest/provenance.json" \
+            --html-out "$TMP_RUNS/rag_audit.html" \
             --json
-          VERIFY_EXIT=$?
+          RAG_EXIT=$?
           set -e
-          test "$VERIFY_EXIT" -eq 1
+          test "$RAG_EXIT" -eq 1
+
+          # 2. Built-in Runge demo + backward-compatible `run` alias
+          expcite demo runge --alpha 25.0 --nodes 8,12,16,20 --out-dir "$TMP_RUNS/runge" --json
+          expcite inspect runge.n16.lagrange_chebyshev.linf --run "$TMP_RUNS/runge/latest" --json
           expcite verify examples/tampered_draft.md \
-            --against /tmp/expcite_runs/latest/provenance.json \
-            --sync --output /tmp/expcite_runs/synced.md \
+            --against "$TMP_RUNS/runge/latest/provenance.json" \
+            --sync --output "$TMP_RUNS/synced.md" \
             --json
-          expcite run --alpha 10.0 --nodes 8,12,16,20 --out-dir /tmp/expcite_runs --json
+          expcite run --alpha 10.0 --nodes 8,12,16,20 --out-dir "$TMP_RUNS/runge" --json
           python -m py_compile src/expcite/mcp_server.py

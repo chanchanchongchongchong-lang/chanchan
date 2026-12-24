@@ -3,16 +3,30 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import platform
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
-import numpy as np
-import scipy
+from expcite.schemas import (
+    ArtifactInfo,
+    EnvironmentInfo,
+    ExperimentConfig,
+    MetricRecord,
+    ProvenanceRecord,
+    compute_params_hash,
+    normalize_canonical_value,
+)
 
-from expcite.schemas import ArtifactInfo, EnvironmentInfo, ExperimentConfig, MetricRecord, ProvenanceRecord
+
+def _optional_pkg_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
 
 
 def hash_text_file_lf(path: Path) -> str:
@@ -56,16 +70,18 @@ def _detect_git_info(cwd: Path) -> tuple[str | None, bool | None]:
         return None, None
 
 
-def collect_environment_info(solver_path: Path) -> EnvironmentInfo:
-    """Collect runtime versions, git fingerprint (if available), and solver LF hash."""
-    git_commit, git_dirty = _detect_git_info(solver_path.parent)
+def collect_environment_info(solver_path: Path | None = None) -> EnvironmentInfo:
+    """Collect runtime versions, git fingerprint (if available), and optional solver LF hash."""
+    git_cwd = solver_path.parent if (solver_path is not None and solver_path.exists()) else Path.cwd()
+    git_commit, git_dirty = _detect_git_info(git_cwd)
+    solver_sha = hash_text_file_lf(solver_path) if (solver_path is not None and solver_path.is_file()) else None
     return EnvironmentInfo(
         python=platform.python_version(),
-        numpy=np.__version__,
-        scipy=scipy.__version__,
+        numpy=_optional_pkg_version("numpy"),
+        scipy=_optional_pkg_version("scipy"),
         git_commit=git_commit,
         git_dirty=git_dirty,
-        solver_file_sha256=hash_text_file_lf(solver_path),
+        solver_file_sha256=solver_sha,
     )
 
 
@@ -78,14 +94,28 @@ def make_run_id(params_hash: str, now_utc: datetime | None = None) -> tuple[str,
 
 
 def build_provenance_record(
-    config: ExperimentConfig,
-    metrics: dict[str, MetricRecord],
-    solver_path: Path,
+    config: ExperimentConfig | dict[str, Any] | None = None,
+    metrics: dict[str, MetricRecord] | None = None,
+    solver_path: Path | None = None,
     run_id: str | None = None,
     created_at_utc: str | None = None,
+    *,
+    params: dict[str, Any] | None = None,
+    experiment_name: str | None = None,
+    reproduce_cmd: str | None = None,
 ) -> ProvenanceRecord:
-    """Construct a ProvenanceRecord (artifacts can be attached before final write)."""
-    params_hash = config.compute_params_hash()
+    """Construct a ProvenanceRecord from either a Runge ExperimentConfig or generic params dict."""
+    if isinstance(config, ExperimentConfig):
+        params_dict = config.canonical_dict()
+        exp_name = experiment_name or "generalized_runge_interpolation"
+        repro = reproduce_cmd if reproduce_cmd is not None else config.build_reproduce_cmd()
+    else:
+        raw_params = params if params is not None else (config if isinstance(config, dict) else {})
+        params_dict = normalize_canonical_value(raw_params)
+        exp_name = experiment_name or "custom_experiment"
+        repro = reproduce_cmd or ""
+
+    params_hash = compute_params_hash(params_dict)
     if run_id is None or created_at_utc is None:
         gen_id, gen_iso = make_run_id(params_hash)
         run_id = run_id or gen_id
@@ -95,12 +125,13 @@ def build_provenance_record(
     return ProvenanceRecord(
         run_id=run_id,
         created_at_utc=created_at_utc,
-        params=config,
+        experiment_name=exp_name,
+        params=params_dict,
         params_hash=params_hash,
         environment=env,
-        reproduce_cmd=config.build_reproduce_cmd(),
+        reproduce_cmd=repro,
         artifacts={},
-        metrics=metrics,
+        metrics=metrics or {},
     )
 
 
@@ -114,7 +145,7 @@ def register_artifact(record: ProvenanceRecord, key: str, artifact_path: Path, r
 
 
 def write_provenance(record: ProvenanceRecord, dest_path: Path) -> None:
-    """Write provenance.json atomically in UTF-8 with LF newlines."""
+    """Write provenance.json atomically in UTF-8 with LF newlines (strict allow_nan=False)."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest_path.with_suffix(".json.tmp")
     content = json.dumps(record.model_dump(mode="json"), indent=2, ensure_ascii=False, allow_nan=False) + "\n"

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>expcite Provenance Report — rag_eval_benchmark (20261224T100554Z_c7875c)</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #5a6577;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --code-bg: #f1f5f9;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .brand h1 { margin: 0; font-size: 16.5px; font-weight: 600; }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+    .pill {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    button.btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    button.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.btn-primary:hover { background: #1e40af; color: #fff; }
+    .layout {
+      max-width: 1320px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15.5px; font-weight: 600; }
+    .hint { font-size: 12.5px; color: var(--muted); margin: -4px 0 14px; }
+    table.academic {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      border-top: 2px solid #1e293b;
+      border-bottom: 2px solid #1e293b;
+    }
+    table.academic th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #475569;
+      font-weight: 600;
+    }
+    table.academic th.num, table.academic td.num {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    table.academic td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    .cite-val {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border-bottom: 1.5px dashed var(--accent);
+      background: var(--accent-soft);
+      color: #1e3a8a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      cursor: pointer;
+    }
+    .cite-val.active { background: var(--accent); color: #fff; border-bottom-color: transparent; }
+    .drawer {
+      position: sticky;
+      top: 76px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .drawer-title { font-size: 14.5px; font-weight: 600; }
+    .status-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid #a7f3d0;
+    }
+    .field { margin-bottom: 11px; }
+    .field-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); margin-bottom: 3px; }
+    .field-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      word-break: break-all;
+    }
+    .field-val.big { font-size: 15px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+    .drawer-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+      padding: 9px 14px; border-radius: 7px; font-size: 13px; opacity: 0;
+      pointer-events: none; transition: opacity 0.2s ease; z-index: 50;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">expcite</span>
+      <h1>rag_eval_benchmark</h1>
+      <div class="meta-pills">
+        <span class="pill">run=20261224T100554Z_c7875c</span>
+        <span class="pill">hash=c7875ca61e5d</span>
+        <span class="pill">metrics=4</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="copyTextById('raw-latex-table', 'LaTeX table copied!')">Copy LaTeX Table</button>
+      <button class="btn" onclick="copyTextById('raw-latex-macros', 'LaTeX macros copied!')">Copy Macros (.tex)</button>
+      <button class="btn btn-primary" onclick="copyReproduce()">Copy Reproduce Cmd</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="card">
+        <h2>Experiment Parameters</h2>
+        <div class="meta-pills">
+          <span class="pill">model=qwen2.5-7b-instruct</span>
+          <span class="pill">top_k=5</span>
+          <span class="pill">reranker=bge-reranker-v2</span>
+          <span class="pill">chunk_size=512</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Citation-Bound Metrics Table</h2>
+        <p class="hint">Click any highlighted metric to inspect its exact float, parameter snapshot, and copyable Markdown/LaTeX anchor.</p>
+        <table class="academic">
+          <thead>
+            <tr>
+              <th>Metric ID</th>
+              <th>Label</th>
+              <th>Unit</th>
+              <th class="num">Display Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>rag.accuracy</code></td>
+              <td>Answer Accuracy</td>
+              <td>ratio</td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="rag.accuracy">0.9134</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>rag.f1</code></td>
+              <td>Token F1 Score</td>
+              <td>score</td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="rag.f1">0.8926</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>rag.mrr_at_5</code></td>
+              <td>Retrieval MRR@5</td>
+              <td>score</td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="rag.mrr_at_5">0.8462</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>rag.p95_latency_ms</code></td>
+              <td>P95 End-to-End Latency</td>
+              <td>ms</td>
+              <td class="num">
+                <span class="cite-val" data-metric-id="rag.p95_latency_ms">384.7</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="drawer" id="provenance-drawer">
+      <div class="drawer-header">
+        <span class="drawer-title">Numerical Provenance Card</span>
+        <span class="status-chip">VERIFIED SOURCE</span>
+      </div>
+      <div id="drawer-body"></div>
+    </aside>
+  </main>
+
+  <div id="toast"></div>
+
+  <script id="expcite-provenance" type="application/json">{"artifacts": {}, "created_at_utc": "2026-12-24T10:05:54Z", "environment": {"git_commit": "40f705f", "git_dirty": true, "numpy": "2.2.6", "python": "3.10.6", "scipy": "1.15.3", "solver_file_sha256": null}, "experiment_name": "rag_eval_benchmark", "metrics": {"rag.accuracy": {"display_value": "0.9134", "format_spec": ".4f", "formula_desc": null, "label": "Answer Accuracy", "latex_value": "0.9134", "method": null, "metric_id": "rag.accuracy", "n": null, "norm": null, "raw_value": 0.9134, "source_ref": null, "tags": {}, "unit": "ratio"}, "rag.f1": {"display_value": "0.8926", "format_spec": ".4f", "formula_desc": null, "label": "Token F1 Score", "latex_value": "0.8926", "method": null, "metric_id": "rag.f1", "n": null, "norm": null, "raw_value": 0.8926, "source_ref": null, "tags": {}, "unit": "score"}, "rag.mrr_at_5": {"display_value": "0.8462", "format_spec": ".4f", "formula_desc": null, "label": "Retrieval MRR@5", "latex_value": "0.8462", "method": null, "metric_id": "rag.mrr_at_5", "n": null, "norm": null, "raw_value": 0.8462, "source_ref": null, "tags": {}, "unit": "score"}, "rag.p95_latency_ms": {"display_value": "384.7", "format_spec": ".1f", "formula_desc": null, "label": "P95 End-to-End Latency", "latex_value": "384.7", "method": null, "metric_id": "rag.p95_latency_ms", "n": null, "norm": null, "raw_value": 384.7, "source_ref": null, "tags": {}, "unit": "ms"}}, "params": {"chunk_size": 512, "model": "qwen2.5-7b-instruct", "reranker": "bge-reranker-v2", "top_k": 5}, "params_hash": "c7875ca61e5d", "reproduce_cmd": "expcite ingest rag_v2_metrics.json", "run_id": "20261224T100554Z_c7875c", "schema_version": "1.2.0"}</script>
+  <script id="raw-latex-table" type="application/json">"% Auto-generated by expcite (run_id=20261224T100554Z_c7875c, params_hash=c7875ca61e5d)\n\\begin{table}[htbp]\n  \\centering\n  \\caption{Traceable Metrics for \\texttt{rag_eval_benchmark} (\\texttt{hash=c7875ca61e5d}).}\n  \\label{tab:expcite-metrics}\n  \\begin{tabular}{llr}\n    \\toprule\n    Metric ID \u0026 Label \u0026 Value \\\\\n    \\midrule\n    \\texttt{rag.accuracy} \u0026 Answer Accuracy \u0026 \\expciteval{rag.accuracy} \\\\\n    \\texttt{rag.f1} \u0026 Token F1 Score \u0026 \\expciteval{rag.f1} \\\\\n    \\texttt{rag.mrr_at_5} \u0026 Retrieval MRR@5 \u0026 \\expciteval{rag.mrr_at_5} \\\\\n    \\texttt{rag.p95_latency_ms} \u0026 P95 End-to-End Latency \u0026 \\expciteval{rag.p95_latency_ms} \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}"</script>
+  <script id="raw-latex-macros" type="application/json">"% Usage: add \\input{metrics_macros.tex} in your LaTeX preamble.\n% Safe alongside \\usepackage{physics} and \\usepackage{physics3} (no \\expval collision).\n% @expcite-meta: {\"run_id\": \"20261224T100554Z_c7875c\", \"params_hash\": \"c7875ca61e5d\"}\n% Reproduce: expcite ingest rag_v2_metrics.json\n\n\\makeatletter\n\\providecommand{\\expcitedef}[2]{\\@namedef{expciteval@\\detokenize{#1}}{#2}}\n\\providecommand{\\expciteval}[1]{%\n  \\@ifundefined{expciteval@\\detokenize{#1}}{%\n    \\textbf{[MISSING:\\detokenize{#1}]}%\n  }{%\n    \\@nameuse{expciteval@\\detokenize{#1}}%\n  }%\n}\n\\makeatother\n\\providecommand{\\expcite}[2]{#2}\n\n\\expcitedef{rag.accuracy}{0.9134}%\n\\expcitedef{rag.f1}{0.8926}%\n\\expcitedef{rag.mrr_at_5}{0.8462}%\n\\expcitedef{rag.p95_latency_ms}{384.7}%\n"</script>
+
+  <script>
+    const PROV = JSON.parse(document.getElementById("expcite-provenance").textContent);
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand("copy"); showToast(msg); } catch (e) { showToast("Copy failed."); }
+      document.body.removeChild(ta);
+    }
+
+    function copyString(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg), () => fallbackCopy(text, msg));
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+
+    function copyTextById(id, msg) {
+      const text = JSON.parse(document.getElementById(id).textContent);
+      copyString(text, msg);
+    }
+
+    function copyReproduce() {
+      copyString(PROV.reproduce_cmd || "", "Reproduce command copied!");
+    }
+
+    function appendField(parent, labelText, lines, isBig, subCaption) {
+      const field = document.createElement("div");
+      field.className = "field";
+      const label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = labelText;
+      field.appendChild(label);
+
+      const val = document.createElement("div");
+      val.className = isBig ? "field-val big" : "field-val";
+      lines.forEach((line, idx) => {
+        if (idx > 0) val.appendChild(document.createElement("br"));
+        val.appendChild(document.createTextNode(String(line)));
+      });
+      field.appendChild(val);
+
+      if (subCaption) {
+        const cap = document.createElement("div");
+        cap.style.fontSize = "12.5px";
+        cap.style.color = "#475569";
+        cap.style.marginTop = "4px";
+        cap.textContent = subCaption;
+        field.appendChild(cap);
+      }
+      parent.appendChild(field);
+    }
+
+    function renderDrawer(metricId) {
+      const m = PROV.metrics[metricId];
+      if (!m) return;
+
+      document.querySelectorAll(".cite-val").forEach((el) => {
+        el.classList.toggle("active", el.dataset.metricId === metricId);
+      });
+
+      const body = document.getElementById("drawer-body");
+      body.replaceChildren();
+
+      appendField(body, "Display Value & Label", [m.display_value], true, m.label);
+      appendField(body, "Metric ID", [m.metric_id], false);
+      appendField(body, "Full-Precision Raw Float", [String(m.raw_value)], false);
+      appendField(body, "Unit", [m.unit || "dimensionless"], false);
+      if (m.formula_desc) appendField(body, "Formula / Notes", [m.formula_desc], false);
+      if (m.source_ref) appendField(body, "Source Ref", [m.source_ref], false);
+
+      const snap = [`run_id=${PROV.run_id}`, `params_hash=${PROV.params_hash}`];
+      Object.entries(PROV.params || {}).forEach(([k, v]) => {
+        snap.push(`${k}=${Array.isArray(v) ? "[" + v.join(", ") + "]" : String(v)}`);
+      });
+      appendField(body, "Experiment Snapshot", snap, false);
+
+      const actions = document.createElement("div");
+      actions.className = "drawer-actions";
+
+      const btnMacro = document.createElement("button");
+      btnMacro.className = "btn";
+      btnMacro.textContent = "Copy \\expciteval";
+      btnMacro.onclick = () => copyString(`\\expciteval{${m.metric_id}}`, "LaTeX macro copied!");
+
+      const btnMd = document.createElement("button");
+      btnMd.className = "btn";
+      btnMd.textContent = "Copy MD Anchor";
+      btnMd.onclick = () => copyString(`${m.display_value}<!--@expcite:${m.metric_id}-->`, "Markdown anchor copied!");
+
+      actions.append(btnMacro, btnMd);
+      if (PROV.reproduce_cmd) {
+        const btnCmd = document.createElement("button");
+        btnCmd.className = "btn btn-primary";
+        btnCmd.textContent = "Copy Reproduce";
+        btnCmd.onclick = () => copyReproduce();
+        actions.appendChild(btnCmd);
+      }
+      body.appendChild(actions);
+    }
+
+    document.querySelectorAll(".cite-val").forEach((el) => {
+      el.addEventListener("click", () => renderDrawer(el.dataset.metricId));
+    });
+    const firstId = Object.keys(PROV.metrics || {})[0];
+    if (firstId) renderDrawer(firstId);
+  </script>
+</body>
+</html>
