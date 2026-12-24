@@ -143,6 +143,9 @@ def resolve_provenance_path(ref: str | Path, default_out_dir: Path = Path("runs"
         return default_out_dir / run_id / "provenance.json"
 
     p = Path(ref_str)
+    # Normalize Windows-style backslashes on POSIX when verbatim path does not exist.
+    if not p.exists() and "\\" in ref_str:
+        p = Path(ref_str.replace("\\", "/"))
     # On case-insensitive filesystems (Windows/macOS), `runs/latest` matches the `runs/LATEST` pointer file.
     if p.name.lower() == "latest" and p.is_file():
         run_id = p.read_text(encoding="utf-8").strip()
