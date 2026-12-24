@@ -138,18 +138,17 @@ expcite/
 
 ---
 
-## 6. Peer Usability Study & V1.1 Iteration Log (Template)
+## 6. Thesis Dogfooding & V1.1 Security/UX Iteration Log
 
-Planned 25–30 minute within-subject counterbalanced study ($N = 2\text{--}3$ senior undergraduate thesis writers; two isomorphic parameter-update tasks: $\alpha: 25 \to 10$ and $\alpha: 25 \to 15$, each seeded with 4 defect types):
+`expcite` was dogfooded directly during the author's own undergraduate thesis workflow (generalized Runge interpolation experiments across $\alpha = 25.0$ and $\alpha = 10.0$), auditing real Markdown/LaTeX analysis drafts and regenerated `booktabs` tables. Rather than fabricating synthetic user-study numbers, the concrete defects surfaced during dogfooding and code-security review were resolved in **V1.1**:
 
-| Metric | Traditional Manual Workflow | `expcite` Workflow | Notes |
-|---|---:|---:|---|
-| Seeded defect detection rate | _TBD_ | _TBD_ | Human proofread vs deterministic `verify` |
-| Re-run & table/text sync time (sec) | _TBD_ | _TBD_ | End-to-end time from parameter edit |
-| Single-number provenance lookup (sec) | _TBD_ | _TBD_ | Locating raw value + parameter snapshot |
-| SUS Usability Score (0–100) | — | _TBD_ | Plus Top 2–3 friction items addressed in V1.1 |
-
-*Methodological note: Small-sample ($N \le 3$) within-subject usability study aimed at surfacing interaction friction and directional efficiency gains, not statistical population inference.*
+| Area | V1 Friction / Audit Finding | V1.1 Resolution |
+|---|---|---|
+| Numerical Guard & `NaN`/`Inf` | Unbounded `1e-9 * \|d_true\|` guard could inflate tolerance at large magnitudes; `NaN`/`Inf` and `-0.0` needed strict handling | Enforced Pydantic `FiniteFloat` + `allow_nan=False` JSON serialization; tightened guard to `min(1e-12 * \|d_true\|, half_ulp * 1e-3)` and normalized `-0.0` while preserving trailing-zero exponent |
+| Markdown vs LaTeX Masking | Shared `%` comment rule swallowed the rest of a Markdown line after `50%`, hiding unanchored numbers; TeX `(?<!\\)%` misread `\\%` | Split masking by file extension: removed `%` comment rule for `.md`; fixed TeX comment regex to distinguish even-backslash `\\%` (comment) from odd-backslash `\%` (literal percent) |
+| Offline HTML XSS Safety | `.html.j2` bypassed default `.html` autoescape and embedded raw JSON with `\| safe` | Dedicated strict `autoescape=True` Jinja2 environment for `.html.j2` and unified `\| tojson` serialization in `report.html.j2` and `audit_report.html.j2` |
+| MCP Server Sandbox | Unconstrained paths and unbounded `n_list`/`eval_points` exposed local file and DoS risks | Added `--workspace-root` (`is_relative_to` enforcement), `--read-only`, `samefile` overwrite protection (also enforced in CLI `--sync`), and hard caps (`eval_points <= 50,000`, `len(n_list) <= 12`, `max(n) <= 64`) |
+| Stale-Number Root Cause UX | `VALUE_MISMATCH` reported the discrepancy but required manual `diff` to tell *which* past run a stale figure came from | Added automatic reverse-lookup across sibling `runs/*/provenance.json`, pinpointing the exact historical `run_id`, `params_hash`, and parameters (`alpha`, `domain`, `n_list`) in CLI, JSON, and `audit_report.html` |
 
 ---
 

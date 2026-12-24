@@ -6,7 +6,7 @@ import hashlib
 import json
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, FiniteFloat, field_validator
 
 MethodName = Literal[
     "lagrange_equidistant",
@@ -33,8 +33,8 @@ METHOD_LABELS: dict[str, str] = {
 class ExperimentConfig(BaseModel):
     """Canonical experiment parameter configuration."""
 
-    alpha: float = Field(default=25.0, gt=0.0, description="Runge steepness parameter alpha > 0.")
-    domain: tuple[float, float] = Field(default=(-1.0, 1.0), description="Interpolation interval [a, b].")
+    alpha: FiniteFloat = Field(default=25.0, gt=0.0, description="Runge steepness parameter alpha > 0.")
+    domain: tuple[FiniteFloat, FiniteFloat] = Field(default=(-1.0, 1.0), description="Interpolation interval [a, b].")
     eval_points: int = Field(default=2001, ge=101, description="Dense evaluation grid size.")
     methods: list[MethodName] = Field(default_factory=lambda: list(DEFAULT_METHODS))
     n_list: list[int] = Field(default_factory=lambda: [8, 12, 16, 20])
@@ -104,7 +104,7 @@ class MetricRecord(BaseModel):
     method: str
     n: int
     norm: Literal["L_inf", "L_2"]
-    raw_value: float
+    raw_value: FiniteFloat
     display_value: str
     latex_value: str
     format_spec: str = ".3e"
@@ -156,6 +156,19 @@ FindingCode = Literal[
 ]
 
 
+class HistoricalMatch(BaseModel):
+    """Historical experiment run whose metric matches a mismatched manuscript claim."""
+
+    run_id: str
+    params_hash: str
+    alpha: FiniteFloat
+    domain: tuple[FiniteFloat, FiniteFloat]
+    n_list: list[int]
+    eval_points: int
+    created_at_utc: str
+    display_value: str
+
+
 class VerifyFinding(BaseModel):
     """Individual finding produced by the deterministic manuscript auditor."""
 
@@ -165,9 +178,10 @@ class VerifyFinding(BaseModel):
     metric_id: str | None = None
     reported_text: str | None = None
     expected_display: str | None = None
-    raw_value: float | None = None
-    abs_diff: float | None = None
-    tolerance: float | None = None
+    raw_value: FiniteFloat | None = None
+    abs_diff: FiniteFloat | None = None
+    tolerance: FiniteFloat | None = None
+    matched_historical_run: HistoricalMatch | None = None
     message: str
 
 

@@ -117,7 +117,7 @@ def write_provenance(record: ProvenanceRecord, dest_path: Path) -> None:
     """Write provenance.json atomically in UTF-8 with LF newlines."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest_path.with_suffix(".json.tmp")
-    content = json.dumps(record.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
+    content = json.dumps(record.model_dump(mode="json"), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     with tmp_path.open("w", encoding="utf-8", newline="\n") as f:
         f.write(content)
     tmp_path.replace(dest_path)

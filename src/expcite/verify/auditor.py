@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from expcite.schemas import MetricRecord, ProvenanceRecord, VerifyFinding, VerifyReport
+from expcite.schemas import HistoricalMatch, MetricRecord, ProvenanceRecord, VerifyFinding, VerifyReport
 
 # Header metadata patterns
 MD_META_RE = re.compile(r"<!--\s*@expcite-meta:\s*(\{.*?\})\s*-->")
@@ -29,15 +30,18 @@ LATEX_SCI_RE = re.compile(
 )
 
 # Masking patterns applied BEFORE scanning for UNANCHORED_NUMBER
-MASK_PATTERNS = [
+COMMON_MASK_PATTERNS = [
     re.compile(r"```[\s\S]*?```"),  # fenced code blocks
     re.compile(r"`[^`\n]+`"),  # inline code
     re.compile(r"<!--[\s\S]*?-->"),  # HTML comments
-    re.compile(r"(?<!\\)%[^\n]*"),  # LaTeX line comments
     re.compile(r"\\expcitedef\{[^{}]*\}\{(?:[^{}]|\{[^{}]*\})+\}"),
     re.compile(r"\\expciteval\{[^{}]*\}"),
     re.compile(r"\\(?:label|ref|eqref|cite|texttt|usepackage|documentclass)\{[^{}]*\}"),
 ]
+# LaTeX line comments: even number of preceding backslashes (including 0) starts a comment;
+# odd number (e.g. `\%` or `\\\%`) is an escaped literal percent sign.
+TEX_COMMENT_RE = re.compile(r"(?<!\\)(?:\\\\)*(%[^\n]*)")
+TEX_SUFFIXES = {".tex", ".ltx", ".sty"}
 
 # Candidate unanchored metric-like numbers: scientific notation (program or LaTeX) OR decimal float
 UNANCHORED_NUM_RE = re.compile(
@@ -97,6 +101,9 @@ def check_half_ulp(reported_text: str, raw_value: float) -> tuple[bool, float, f
     Returns (passed, abs_diff, tolerance). Never converts reported_text through float first
     so significant trailing zeros (e.g. '0.0370') retain their exact precision.
     """
+    if not isinstance(raw_value, (int, float)) or not math.isfinite(raw_value):
+        raise ValueError(f"Non-finite raw_value '{raw_value}'")
+
     norm_str = normalize_numeric_string(reported_text)
     try:
         d_rep = Decimal(norm_str)
@@ -110,9 +117,16 @@ def check_half_ulp(reported_text: str, raw_value: float) -> tuple[bool, float, f
     if not isinstance(exp, int):
         raise ValueError(f"Unsupported Decimal exponent for '{reported_text}'")
 
+    # Normalize negative zero (-0.0 / -0.000) after extracting the reported exponent
+    if d_rep == 0:
+        d_rep = Decimal(0)
+
     d_true = Decimal(str(raw_value))
+    if d_true == 0:
+        d_true = Decimal(0)
+
     half_ulp = Decimal("0.5") * (Decimal(10) ** exp)
-    guard = Decimal("1e-9") * abs(d_true)
+    guard = min(Decimal("1e-12") * abs(d_true), half_ulp * Decimal("1e-3"))
     tolerance = half_ulp + guard
     abs_diff = abs(d_true - d_rep)
     return (abs_diff <= tolerance), float(abs_diff), float(tolerance)
@@ -174,15 +188,19 @@ def _mask_span_preserve_newlines(chars: list[str], start: int, end: int) -> None
             chars[i] = " "
 
 
-def _build_masked_text(text: str, anchors: list[AnchorMatch]) -> str:
+def _build_masked_text(text: str, anchors: list[AnchorMatch], is_tex: bool = False) -> str:
     chars = list(text)
     # 1. Mask all recognized anchored regions first
     for anc in anchors:
         _mask_span_preserve_newlines(chars, anc.full_start, anc.full_end)
-    # 2. Mask comments, code blocks, macros, and non-metric LaTeX commands
-    for pat in MASK_PATTERNS:
+    # 2. Mask shared non-metric regions (code blocks, HTML comments, macros, LaTeX commands)
+    for pat in COMMON_MASK_PATTERNS:
         for m in pat.finditer(text):
             _mask_span_preserve_newlines(chars, m.start(), m.end())
+    # 3. Mask LaTeX `%` line comments ONLY for TeX files (avoid swallowing `50% ...` in Markdown)
+    if is_tex:
+        for m in TEX_COMMENT_RE.finditer(text):
+            _mask_span_preserve_newlines(chars, m.start(1), m.end(1))
     return "".join(chars)
 
 
@@ -205,14 +223,62 @@ def _is_excluded_unanchored(masked_text: str, match: re.Match, config_values: se
     return False
 
 
+def _load_historical_records(history_root: Path, exclude_run_id: str) -> list[ProvenanceRecord]:
+    """Load sibling runs/*/provenance.json records sorted newest-first for reverse lookup."""
+    if not history_root.exists() or not history_root.is_dir():
+        return []
+    records: list[ProvenanceRecord] = []
+    for prov_file in history_root.glob("*/provenance.json"):
+        try:
+            data = json.loads(prov_file.read_text(encoding="utf-8"))
+            rec = ProvenanceRecord.model_validate(data)
+        except Exception:
+            continue
+        if rec.run_id == exclude_run_id:
+            continue
+        records.append(rec)
+    records.sort(key=lambda r: (r.created_at_utc, r.run_id), reverse=True)
+    return records
+
+
+def _find_historical_match(
+    reported_text: str,
+    metric_id: str,
+    historical_records: list[ProvenanceRecord],
+) -> HistoricalMatch | None:
+    """Return the newest historical run whose metric matches reported_text within Half-ULP."""
+    for hist in historical_records:
+        hist_metric = hist.metrics.get(metric_id)
+        if hist_metric is None:
+            continue
+        try:
+            ok, _, _ = check_half_ulp(reported_text, hist_metric.raw_value)
+        except ValueError:
+            continue
+        if ok:
+            return HistoricalMatch(
+                run_id=hist.run_id,
+                params_hash=hist.params_hash,
+                alpha=hist.params.alpha,
+                domain=hist.params.domain,
+                n_list=list(hist.params.n_list),
+                eval_points=hist.params.eval_points,
+                created_at_utc=hist.created_at_utc,
+                display_value=hist_metric.display_value,
+            )
+    return None
+
+
 def audit_document(
     document_path: Path,
     record: ProvenanceRecord,
     strict: bool = False,
+    history_root: Path | None = None,
 ) -> tuple[VerifyReport, str]:
     """Audit a Markdown or LaTeX manuscript against a ProvenanceRecord."""
     text = document_path.read_text(encoding="utf-8")
     findings: list[VerifyFinding] = []
+    historical_records: list[ProvenanceRecord] | None = None
 
     meta, meta_line, _, _ = _extract_header_meta(text)
     doc_params_hash = meta.get("params_hash") if isinstance(meta, dict) else None
@@ -281,6 +347,24 @@ def audit_document(
                 )
             )
         else:
+            hist_match: HistoricalMatch | None = None
+            if history_root is not None:
+                if historical_records is None:
+                    historical_records = _load_historical_records(history_root, exclude_run_id=record.run_id)
+                hist_match = _find_historical_match(anc.reported_text, anc.metric_id, historical_records)
+
+            msg = (
+                f"Value mismatch for '{anc.metric_id}': reported '{anc.reported_text}' vs "
+                f"true {metric.raw_value:.6e} (|diff|={abs_diff:.3e} > Half-ULP tol {tol:.3e})."
+            )
+            if hist_match is not None:
+                msg += (
+                    f" Matches historical run '{hist_match.run_id}' "
+                    f"(alpha={hist_match.alpha:g}, domain=[{hist_match.domain[0]:g}, {hist_match.domain[1]:g}], "
+                    f"n_list={hist_match.n_list}, eval_points={hist_match.eval_points}, "
+                    f"hash={hist_match.params_hash})."
+                )
+
             findings.append(
                 VerifyFinding(
                     code="VALUE_MISMATCH",
@@ -292,15 +376,14 @@ def audit_document(
                     raw_value=metric.raw_value,
                     abs_diff=abs_diff,
                     tolerance=tol,
-                    message=(
-                        f"Value mismatch for '{anc.metric_id}': reported '{anc.reported_text}' vs "
-                        f"true {metric.raw_value:.6e} (|diff|={abs_diff:.3e} > Half-ULP tol {tol:.3e})."
-                    ),
+                    matched_historical_run=hist_match,
+                    message=msg,
                 )
             )
 
     # Scan masked text for unanchored metric-like numbers
-    masked = _build_masked_text(text, anchors)
+    is_tex = document_path.suffix.lower() in TEX_SUFFIXES
+    masked = _build_masked_text(text, anchors, is_tex=is_tex)
     config_vals = {
         str(record.params.alpha),
         f"{record.params.alpha:g}",

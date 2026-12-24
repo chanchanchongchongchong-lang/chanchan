@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import json
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -17,6 +16,16 @@ def _make_standard_env() -> Environment:
     return Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
         autoescape=select_autoescape(["html", "xml"]),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+
+
+def _make_html_env() -> Environment:
+    """Strict HTML autoescaping environment for `.html.j2` templates."""
+    return Environment(
+        loader=FileSystemLoader(str(TEMPLATES_DIR)),
+        autoescape=True,
         trim_blocks=True,
         lstrip_blocks=True,
     )
@@ -133,16 +142,16 @@ def render_run_artifacts(
     _write_utf8_lf(draft_md_path, draft_md_text)
     _write_utf8_lf(draft_tex_path, draft_tex_text)
 
-    # Embed PNG as base64 + full provenance JSON for zero-backend offline HTML interaction
+    # Embed PNG as base64 + structured data serialized via Jinja2 `| tojson` (XSS-safe)
     png_b64 = base64.b64encode(figure_png_path.read_bytes()).decode("ascii")
-    prov_json_str = json.dumps(record.model_dump(mode="json"), ensure_ascii=False).replace("</", "<\\/")
+    html_env = _make_html_env()
 
-    html_text = std_env.get_template("report.html.j2").render(
+    html_text = html_env.get_template("report.html.j2").render(
         **ctx,
         figure_png_b64=png_b64,
-        provenance_json=prov_json_str,
-        latex_table_text=table_text.replace("</", "<\\/"),
-        latex_macros_text=macros_text.replace("</", "<\\/"),
+        provenance_data=record.model_dump(mode="json"),
+        latex_table_text=table_text,
+        latex_macros_text=macros_text,
     )
     _write_utf8_lf(html_path, html_text)
 
@@ -157,7 +166,7 @@ def render_run_artifacts(
 
 def render_audit_html(report: VerifyReport, source_text: str, out_path: Path) -> Path:
     """Render standalone static HTML audit diff report for `expcite verify --html-out`."""
-    std_env = _make_standard_env()
+    html_env = _make_html_env()
 
     severity_rank = {"ERROR": 3, "WARNING": 2, "PASS": 1}
     line_severity: dict[int, str] = {}
@@ -175,8 +184,9 @@ def render_audit_html(report: VerifyReport, source_text: str, out_path: Path) ->
         for idx, line in enumerate(source_text.splitlines(), start=1)
     ]
 
-    html_text = std_env.get_template("audit_report.html.j2").render(
+    html_text = html_env.get_template("audit_report.html.j2").render(
         report=report,
+        report_data=report.model_dump(mode="json"),
         annotated_lines=annotated_lines,
     )
     _write_utf8_lf(out_path, html_text)

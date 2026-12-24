@@ -31,7 +31,7 @@ app = typer.Typer(
 
 def _emit_json(payload: dict) -> None:
     """Write strict, unformatted UTF-8 JSON directly to stdout (bypassing Rich wrapping/ANSI)."""
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, allow_nan=False) + "\n")
     sys.stdout.flush()
 
 
@@ -207,13 +207,15 @@ def cmd_verify(
         raise typer.Exit(code=2)
 
     try:
-        record, _ = load_provenance(against, default_out_dir=out_dir)
+        record, prov_path = load_provenance(against, default_out_dir=out_dir)
     except Exception as exc:
         if json_out:
             _emit_json({"ok": False, "error": str(exc)})
         else:
             typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+    history_root = prov_path.parent.parent
 
     if sync:
         if output is None:
@@ -223,13 +225,22 @@ def cmd_verify(
                 typer.echo("Error: --sync requires --output <dest_path> to protect the original file.", err=True)
             raise typer.Exit(code=2)
 
+        same_target = output.resolve() == document.resolve() or (output.exists() and output.samefile(document))
+        if same_target:
+            err_msg = "--output must point to a different file than the source document to prevent in-place overwrite."
+            if json_out:
+                _emit_json({"ok": False, "error": err_msg})
+            else:
+                typer.echo(f"Error: {err_msg}", err=True)
+            raise typer.Exit(code=2)
+
         synced_text, updated_count, skipped_unknown = sync_document(document, record)
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("w", encoding="utf-8", newline="\n") as f:
             f.write(synced_text.replace("\r\n", "\n"))
 
         # Re-audit the synced output immediately to report truthful post-sync status
-        report, source_text = audit_document(output, record, strict=strict)
+        report, source_text = audit_document(output, record, strict=strict, history_root=history_root)
         if html_out is not None:
             render_audit_html(report, source_text, html_out)
 
@@ -259,7 +270,7 @@ def cmd_verify(
             )
         raise typer.Exit(code=report.exit_code)
 
-    report, source_text = audit_document(document, record, strict=strict)
+    report, source_text = audit_document(document, record, strict=strict, history_root=history_root)
     if html_out is not None:
         render_audit_html(report, source_text, html_out)
 
@@ -277,6 +288,13 @@ def cmd_verify(
         for f in report.findings:
             if f.severity != "PASS":
                 typer.echo(f"  L{f.line} [{f.severity}:{f.code}] {f.message}")
+                if f.matched_historical_run is not None:
+                    hm = f.matched_historical_run
+                    typer.echo(
+                        f"    -> Historical match: run={hm.run_id} "
+                        f"(alpha={hm.alpha:g}, domain=[{hm.domain[0]:g}, {hm.domain[1]:g}], "
+                        f"n_list={hm.n_list}, hash={hm.params_hash})"
+                    )
         if html_out is not None:
             typer.echo(f"  Audit HTML: {html_out.as_posix()}")
 

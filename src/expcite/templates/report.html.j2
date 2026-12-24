@@ -389,9 +389,9 @@
 
   <div id="toast"></div>
 
-  <script id="expcite-provenance" type="application/json">{{ provenance_json | safe }}</script>
-  <script id="raw-latex-table" type="text/plain">{{ latex_table_text | safe }}</script>
-  <script id="raw-latex-macros" type="text/plain">{{ latex_macros_text | safe }}</script>
+  <script id="expcite-provenance" type="application/json">{{ provenance_data | tojson }}</script>
+  <script id="raw-latex-table" type="application/json">{{ latex_table_text | tojson }}</script>
+  <script id="raw-latex-macros" type="application/json">{{ latex_macros_text | tojson }}</script>
 
   <script>
     const PROV = JSON.parse(document.getElementById("expcite-provenance").textContent);
@@ -432,7 +432,7 @@
     }
 
     function copyTextById(id, msg) {
-      const text = document.getElementById(id).textContent;
+      const text = JSON.parse(document.getElementById(id).textContent);
       copyString(text, msg);
     }
 
